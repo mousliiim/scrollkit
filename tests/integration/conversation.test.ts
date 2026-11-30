@@ -9,7 +9,7 @@ const xReplies = (client: Pick<XClient, 'detail'>) => ({ replies: createReplySou
 
 test('updates and saves fullscreen comment appearance and speed settings', () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  const values = new Map([['scrollkit:replies-open', 'false']]);
+  const values = new Map();
   values.set('scrollkit:fullscreen-comments', 'true');
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
@@ -33,7 +33,9 @@ test('updates and saves fullscreen comment appearance and speed settings', () =>
     fullscreenCommentPaused(paused) {
       pausedStates.push(paused);
     },
-    replies: fake<ConversationView['replies']>({ autoScroll() {} }),
+    // Replies open with the first video: a panel that renders nothing.
+    toggleReplies() {},
+    replies: fake<ConversationView['replies']>({ autoScroll() {}, clearReplies() {}, appendReplies() {}, replyStatus() {} }),
   };
   const pausedStates = [];
   const conversation = createConversation({
@@ -73,11 +75,7 @@ test('pausing fullscreen comments preserves the current comment and its remainin
   const performanceDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'performance');
   const originalSetTimeout = globalThis.setTimeout;
   const originalClearTimeout = globalThis.clearTimeout;
-  const values = new Map([
-    ['scrollkit:fullscreen-comments', 'true'],
-    // The replies panel stays closed: these tests are about the comments over the video.
-    ['scrollkit:replies-open', 'false'],
-  ]);
+  const values = new Map([['scrollkit:fullscreen-comments', 'true']]);
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)) },
@@ -124,7 +122,9 @@ test('pausing fullscreen comments preserves the current comment and its remainin
       visibleComment = comment;
     },
     fullscreenCommentPaused() {},
-    replies: fake<ConversationView['replies']>({ autoScroll() {} }),
+    // Replies open with the first video: a panel that renders nothing.
+    toggleReplies() {},
+    replies: fake<ConversationView['replies']>({ autoScroll() {}, clearReplies() {}, appendReplies() {}, replyStatus() {} }),
   };
   const conversation = createConversation({
     ...xReplies({ detail: async () => detail }),
@@ -168,11 +168,7 @@ test('pausing fullscreen comments preserves the current comment and its remainin
 
 test('with an external screen connected, comments rotate for the screen without drawing on the desktop window', async () => {
   const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  const values = new Map([
-    ['scrollkit:fullscreen-comments', 'true'],
-    // The replies panel stays closed: these tests are about the comments over the video.
-    ['scrollkit:replies-open', 'false'],
-  ]);
+  const values = new Map([['scrollkit:fullscreen-comments', 'true']]);
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)) },
@@ -202,7 +198,9 @@ test('with an external screen connected, comments rotate for the screen without 
         drawn.push(comment);
       },
       fullscreenCommentPaused() {},
-      replies: fake<ConversationView['replies']>({ autoScroll() {} }),
+      // Replies open with the first video: a panel that renders nothing.
+      toggleReplies() {},
+      replies: fake<ConversationView['replies']>({ autoScroll() {}, clearReplies() {}, appendReplies() {}, replyStatus() {} }),
     }),
     currentVideo: () => null,
     align() {},
@@ -309,11 +307,7 @@ test('a thread ends when X answers "more" with a new cursor but no new reply (no
 
 test('a comment on screen never outlives its video: moving to another post shows that post’s replies only', async () => {
   const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  const values = new Map([
-    ['scrollkit:fullscreen-comments', 'true'],
-    // The replies panel stays closed: these tests are about the comments over the video.
-    ['scrollkit:replies-open', 'false'],
-  ]);
+  const values = new Map([['scrollkit:fullscreen-comments', 'true']]);
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)) },
@@ -342,7 +336,9 @@ test('a comment on screen never outlives its video: moving to another post shows
         drawn.push(comment?.text);
       },
       fullscreenCommentPaused() {},
-      replies: fake<ConversationView['replies']>({ autoScroll() {} }),
+      // Replies open with the first video: a panel that renders nothing.
+      toggleReplies() {},
+      replies: fake<ConversationView['replies']>({ autoScroll() {}, clearReplies() {}, appendReplies() {}, replyStatus() {} }),
     }),
     currentVideo: () => null,
     align() {},

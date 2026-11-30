@@ -482,6 +482,21 @@ test('a network failure of the last source is retried in rounds, then explained;
   assert.equal(screen.video.src, '', 'nothing is loaded while waiting for the next round');
 });
 
+test('the cards follow the phone’s size and transparency; the post card fades after a few seconds', () => {
+  const screen = setup();
+  connect(screen, connected(1, { name: 'Creator', text: 'A post', commentSize: 120, commentTransparency: 50 }));
+  assert.equal(screen.elements['screen-comment'].style.transform, 'scale(1.2)');
+  assert.equal(screen.elements['screen-comment'].style.backgroundColor, 'rgba(19, 19, 19, 0.5)');
+  assert.equal(screen.elements.caption.style.backgroundColor, 'rgba(19, 19, 19, 0.5)');
+  assert.ok(!screen.elements.caption.className.includes('is-faded'));
+  screen.advance(7100);
+  assert.ok(screen.elements.caption.className.includes('is-faded'), 'the post card fades');
+  // The next video shows its post card again.
+  for (const poll of screen.pending('GET', '/api/screen/status'))
+    poll.respond(200, connected(2, { id: 'MEDIA_bcdefa23', key: '456:0', name: 'Other', text: 'Next post' }));
+  assert.ok(!screen.elements.caption.className.includes('is-faded'));
+});
+
 test('sound follows the relay route: here when this screen owns it, muted when another screen does', () => {
   const screen = setup({ eventStream: true });
   connect(screen, { ...connected(1), audioWanted: true, playback: { ...connected(1).playback, audio: 'here' } });

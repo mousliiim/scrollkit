@@ -22,7 +22,30 @@ export interface OverlayMedia {
   avatar?: string;
   date?: string;
   screenComment?: OverlayComment | null;
+  key?: string;
+  commentSize?: number;
+  commentTransparency?: number;
   [stat: string]: unknown;
+}
+
+/** The post card shows when a video starts, then fades so it does not cover the video for good. */
+var CAPTION_FOR = 7000;
+
+function setTransform(node: HTMLElement, value: string): void {
+  var style = node.style as CSSStyleDeclaration & { webkitTransform?: string };
+  style.transform = value;
+  style.webkitTransform = value;
+}
+
+/** Card look chosen on the phone: background opacity for both cards, size for the comment (top right). */
+function applyCardSettings(caption: HTMLElement, comment: HTMLElement, media: OverlayMedia): void {
+  var size = typeof media.commentSize === 'number' && isFinite(media.commentSize) ? media.commentSize : 100;
+  var transparency =
+    typeof media.commentTransparency === 'number' && isFinite(media.commentTransparency) ? media.commentTransparency : 30;
+  var background = 'rgba(19, 19, 19, ' + Math.max(0.1, Math.min(1, 1 - transparency / 100)) + ')';
+  caption.style.backgroundColor = background;
+  comment.style.backgroundColor = background;
+  setTransform(comment, size === 100 ? '' : 'scale(' + Math.max(0.5, Math.min(1.4, size / 100)) + ')');
 }
 
 function element(id: string): HTMLElement {
@@ -110,6 +133,12 @@ export function createOverlays() {
   var commentText = element('comment-text');
   var commentStats = element('comment-stats');
   var shownComment = '';
+  var captionKey = '';
+  var captionTimer = 0;
+  function fadeCaption(faded: boolean): void {
+    var classes = caption.className.replace(/(^|\s)is-faded(\s|$)/g, ' ').replace(/^\s+|\s+$/g, '');
+    caption.className = faded ? (classes ? classes + ' ' : '') + 'is-faded' : classes;
+  }
   avatar.addEventListener('error', function () {
     avatar.hidden = true;
   });
@@ -136,6 +165,8 @@ export function createOverlays() {
   return {
     show: function (media: OverlayMedia | null): void {
       if (!media) {
+        captionKey = '';
+        window.clearTimeout(captionTimer);
         caption.hidden = true;
         subtitle.hidden = true;
         avatar.hidden = true;
@@ -154,6 +185,17 @@ export function createOverlays() {
       showDate(captionTime, media.date);
       showStats(captionStats, 'data-caption-stat', media);
       showComment(media.screenComment);
+      applyCardSettings(caption, comment, media);
+      // A new video shows its post card again for a few seconds.
+      var key = typeof media.key === 'string' ? media.key : '';
+      if (key !== captionKey) {
+        captionKey = key;
+        fadeCaption(false);
+        window.clearTimeout(captionTimer);
+        captionTimer = window.setTimeout(function () {
+          fadeCaption(true);
+        }, CAPTION_FOR);
+      }
     },
   };
 }

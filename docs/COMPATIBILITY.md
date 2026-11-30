@@ -7,7 +7,7 @@ must keep, and how each one is verified.
 
 | Data | Where it lives | Notes |
 | --- | --- | --- |
-| Player preferences (`quality`, `auto-next`, `captions`, `pip-size`, `video-fit`, `split`, `theme`, `auto-replies`, `replies-open`, `replies-speed`, fullscreen comment settings) | x.com `localStorage`, `scrollkit:*` | Survive reinstalling the extension (the site's storage outlives the extension id). |
+| Player preferences (`quality`, `auto-next`, `captions`, `pip-size`, `video-fit`, `split`, `theme`, `auto-replies`, `replies-speed`, fullscreen comment settings) | x.com `localStorage`, `scrollkit:*` | Survive reinstalling the extension (the site's storage outlives the extension id). |
 | Watch history (`scrollkit:watched[:<account>]`) | x.com `localStorage` + `chrome.storage.local` (`history:watched*`) | 14 days, at most 1600 entries per account. |
 | Language | `chrome.storage.local` (`scrollkit-language`) | Chrome gives each unpacked folder its own extension id and storage: loading ScrollKit from another folder starts from the browser language. |
 | Remote/screen language | relay origin `localStorage` (`scrollkit-language`) | |

@@ -2,7 +2,17 @@
  * Display details of the media shown on the external screen. Plain functions without Zod: the screen app runs on TV and console
  * browsers and stays as small as possible.
  */
-import { boundedText, counter, handle, isFiniteNumber, isPostId, record, screenAvatar, type UnknownRecord } from './values';
+import {
+  boundedText,
+  commentSetting,
+  counter,
+  handle,
+  isFiniteNumber,
+  isPostId,
+  record,
+  screenAvatar,
+  type UnknownRecord,
+} from './values';
 
 export interface ScreenComment {
   id: string;
@@ -37,6 +47,9 @@ export interface ScreenMediaDetails {
   repostCount: number | undefined;
   bookmarkCount: number | undefined;
   screenComment: ScreenComment | null;
+  /** Card settings chosen on the phone (same grid as the desktop player): comment size in %, transparency in %. */
+  commentSize: number;
+  commentTransparency: number;
 }
 
 export function screenComment(value: unknown): ScreenComment | null {
@@ -76,5 +89,7 @@ export function screenMediaDetails(input: UnknownRecord): ScreenMediaDetails {
     repostCount: counter(input.repostCount),
     bookmarkCount: counter(input.bookmarkCount),
     screenComment: screenComment(input.screenComment),
+    commentSize: commentSetting('comment-size', input.commentSize),
+    commentTransparency: commentSetting('comment-transparency', input.commentTransparency),
   };
 }

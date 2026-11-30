@@ -69,8 +69,6 @@ export interface Conversation {
   more(): Promise<void>;
   syncScroll(): void;
   setFullscreen(value: boolean): void;
-  /** Opens or closes the replies because the person asked: remembered for the next time the player opens. */
-  chooseOpen(visible: boolean, focus?: boolean): void;
   /** An external screen shows the player: on-screen comments rotate for it even when this window is not fullscreen. */
   setScreen(value: boolean): void;
   fullscreenComments(): boolean;
@@ -154,9 +152,8 @@ export function createConversation({ replies, view, onPostStats, currentVideo, a
   /** Post whose reply is on screen: a reply never outlives the video it belongs to. */
   let replyClip: string | undefined;
   const shownComments = new Set<string>();
-  /** Replies are open the first time (and stay so until the person closes them). */
-  const openByDefault = () => automatic || readFlag('replies-open', true);
-  let openOnFirstClip = openByDefault();
+  /** Replies open with the first video every time the player opens; closing them lasts until it closes. */
+  let openOnFirstClip = true;
   view.fullscreenComments(overlayEnabled);
   view.fullscreenCommentStyle(overlaySize, overlayTransparency);
   view.fullscreenCommentPaused(overlayPaused);
@@ -336,10 +333,6 @@ export function createConversation({ replies, view, onPostStats, currentVideo, a
       view.replies.step(direction);
     },
     setOpen,
-    chooseOpen(visible, focus = true) {
-      saveSetting('replies-open', visible);
-      setOpen(visible, focus);
-    },
     more,
     syncScroll,
     setFullscreen(value) {
@@ -454,7 +447,7 @@ export function createConversation({ replies, view, onPostStats, currentVideo, a
       clipId = currentId = undefined;
       phoneOffset = 0;
       clearOverlay();
-      openOnFirstClip = openByDefault();
+      openOnFirstClip = true;
       view.replies.clearReplies();
     },
   };

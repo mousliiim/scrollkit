@@ -164,9 +164,9 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     split: (value, commit) => windowController.split(value, commit),
     replies: () => {
       historyOpen = false;
-      conversation.chooseOpen(!conversation.isOpen());
+      conversation.setOpen(!conversation.isOpen());
     },
-    'hide-replies': () => conversation.chooseOpen(false),
+    'hide-replies': () => conversation.setOpen(false),
     history: () => toggleHistory(),
     'history-item': key => playFromHistory(key),
     more: () => void conversation.more(),
@@ -232,7 +232,7 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     slower: () => deck.setRate(deck.rate() - 0.1),
     faster: () => deck.setRate(deck.rate() + 0.1),
     'reset-speed': () => deck.setRate(1),
-    replies: () => conversation.chooseOpen(!conversation.isOpen(), false),
+    replies: () => conversation.setOpen(!conversation.isOpen(), false),
     'replies-auto': () => conversation.toggleAuto(),
     'replies-up': () => conversation.step(-1),
     'replies-down': () => conversation.step(1),
@@ -312,6 +312,8 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
             subtitle: captions.cue,
             loop: video.loop,
             screenComment: conversation.fullscreenReply(),
+            commentSize: conversation.fullscreenCommentSize(),
+            commentTransparency: conversation.fullscreenCommentTransparency(),
           }
         : screenConnected && video
           ? { unavailable: true }
@@ -443,7 +445,7 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     v: () => windowController.toggleFit(),
     r: () => {
       historyOpen = false;
-      conversation.chooseOpen(!conversation.isOpen(), false);
+      conversation.setOpen(!conversation.isOpen(), false);
     },
     h: () => toggleHistory(),
     a: () => conversation.toggleAuto(),
@@ -451,7 +453,7 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     '?': () => view.help(),
     Escape: () => {
       if (windowController.presenting()) void windowController.remoteFullscreen(false);
-      else if (conversation.isOpen()) conversation.chooseOpen(false);
+      else if (conversation.isOpen()) conversation.setOpen(false);
       else if (historyOpen) toggleHistory(false);
       else if (windowController.active()) windowController.closeMini();
       else close();

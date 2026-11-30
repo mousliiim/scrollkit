@@ -259,6 +259,18 @@ test('the screen caption carries the post date and bounded public counts', () =>
   assert.equal(screenMedia({ date: 'x'.repeat(81) }).date, '');
 });
 
+test('the card settings chosen on the phone reach the screen on the same grid', () => {
+  const media = screenMedia({ commentSize: 121, commentTransparency: 55 });
+  assert.equal(media.commentSize, 120);
+  assert.equal(media.commentTransparency, 55);
+  const clamped = screenMedia({ commentSize: 900, commentTransparency: -4 });
+  assert.equal(clamped.commentSize, 140);
+  assert.equal(clamped.commentTransparency, 0);
+  const defaults = screenMedia({});
+  assert.equal(defaults.commentSize, 100);
+  assert.equal(defaults.commentTransparency, 30);
+});
+
 test('a screen comment keeps its handle after the relay sanitized it once', () => {
   const comment = { id: '42', handle: 'mira_lens', name: 'Mira', text: 'Hello' };
   const relayed = screenMedia({ screenComment: comment });

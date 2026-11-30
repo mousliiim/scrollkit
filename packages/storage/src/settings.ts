@@ -14,7 +14,6 @@ export type SettingName =
   | 'split'
   | 'theme'
   | 'auto-replies'
-  | 'replies-open'
   | 'replies-speed'
   | 'fullscreen-comments'
   | 'fullscreen-comment-size'

@@ -1,0 +1,34 @@
+{
+  "name": "@scrollkit/extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "author": "Mouslim Mourdalov",
+  "license": "AGPL-3.0-only",
+  "description": "ScrollKit Chrome extension (Manifest V3, WXT)",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "prepare": "wxt prepare",
+    "typecheck": "wxt prepare && tsc -p tsconfig.json",
+    "build:e2e": "SCROLLKIT_E2E=1 wxt build"
+  },
+  "dependencies": {
+    "@scrollkit/adapter-x": "workspace:*",
+    "@scrollkit/core": "workspace:*",
+    "@scrollkit/i18n": "workspace:*",
+    "@scrollkit/platform-sdk": "workspace:*",
+    "@scrollkit/protocol": "workspace:*",
+    "@scrollkit/storage": "workspace:*",
+    "@scrollkit/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@wxt-dev/module-react": "1.2.2",
+    "vite": "8.4.0",
+    "wxt": "0.21.5"
+  }
+}

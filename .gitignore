@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build output. Keep downloads/ScrollKit.zip available via the README download links.
+dist/
+.output/
+.wxt/
+
+# Test and benchmark artifacts
+test-results/
+playwright-report/
+tests/e2e/*-snapshots/
+coverage/
+
+# Tooling
+*.tsbuildinfo
+.DS_Store

@@ -1,0 +1,8 @@
+{
+  "extends": ["../../tsconfig.base.json", "./.wxt/tsconfig.json"],
+  "compilerOptions": {
+    "noEmit": true,
+    "types": []
+  },
+  "include": ["src", ".wxt/wxt.d.ts"]
+}

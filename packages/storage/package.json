@@ -1,0 +1,19 @@
+{
+  "name": "@scrollkit/storage",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "author": "Mouslim Mourdalov",
+  "license": "AGPL-3.0-only",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "fake-indexeddb": "6.2.8"
+  }
+}

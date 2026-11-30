@@ -1,0 +1,21 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "strict": false,
+    "noUncheckedIndexedAccess": false,
+    "noImplicitAny": false
+  },
+  "include": [
+    "../packages/*/test",
+    "../packages/adapters/*/test",
+    "../apps/*/test",
+    "integration",
+    "e2e",
+    "screenshots",
+    "support",
+    "bench/playwright.config.ts",
+    "../vitest.config.ts",
+    "../playwright.config.ts"
+  ]
+}

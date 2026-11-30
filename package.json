@@ -1,0 +1,51 @@
+{
+  "name": "scrollkit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Open-source browser extension for social video: vertical player, mini player, auto-scrolling replies, phone remote and external screens. Control the feed.",
+  "author": "Mouslim Mourdalov",
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @scrollkit/extension --filter @scrollkit/relay dev",
+    "dev:extension": "pnpm --filter @scrollkit/extension dev",
+    "dev:remote": "pnpm --filter @scrollkit/remote dev",
+    "dev:screen": "pnpm --filter @scrollkit/screen dev",
+    "dev:relay": "pnpm --filter @scrollkit/relay dev",
+    "build": "pnpm --filter @scrollkit/remote --filter @scrollkit/screen build && pnpm --filter @scrollkit/relay --filter @scrollkit/extension build",
+    "relay": "node apps/relay/dist/server.mjs",
+    "remote": "node apps/relay/dist/server.mjs",
+    "typecheck": "pnpm -r --parallel typecheck && tsc -p tests/tsconfig.typecheck.json",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "pnpm --filter @scrollkit/extension build:e2e && playwright test",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm verify:artifacts",
+    "package": "pnpm build && node tools/package.mjs && node tools/verify-artifacts.mjs --archives",
+    "verify:artifacts": "node tools/verify-artifacts.mjs",
+    "bench": "pnpm build && pnpm --filter @scrollkit/extension build:e2e && SCROLLKIT_BENCH=new playwright test -c tests/bench/playwright.config.ts",
+    "screenshots": "pnpm build && pnpm --filter @scrollkit/extension build:e2e && playwright test -c tests/screenshots/playwright.config.ts",
+    "demo-media": "node tools/make-demo-media.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@playwright/test": "1.65.1",
+    "@scrollkit/adapter-x": "workspace:*",
+    "@scrollkit/core": "workspace:*",
+    "@scrollkit/i18n": "workspace:*",
+    "@scrollkit/platform-sdk": "workspace:*",
+    "@scrollkit/protocol": "workspace:*",
+    "@scrollkit/storage": "workspace:*",
+    "@scrollkit/ui": "workspace:*",
+    "@types/node": "26.6.11",
+    "esbuild": "0.28.2",
+    "jsqr": "1.4.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

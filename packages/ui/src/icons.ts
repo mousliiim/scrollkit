@@ -1,0 +1,105 @@
+import backIcon from 'lucide-static/icons/arrow-left.svg?raw';
+import arrowRightIcon from 'lucide-static/icons/arrow-right.svg?raw';
+import externalIcon from 'lucide-static/icons/arrow-up-right.svg?raw';
+import bookmarkIcon from 'lucide-static/icons/bookmark.svg?raw';
+import castIcon from 'lucide-static/icons/cast.svg?raw';
+import checkIcon from 'lucide-static/icons/check.svg?raw';
+import qualityIcon from 'lucide-static/icons/chevron-down.svg?raw';
+import chevronRightIcon from 'lucide-static/icons/chevron-right.svg?raw';
+import upIcon from 'lucide-static/icons/chevron-up.svg?raw';
+import reelsIcon from 'lucide-static/icons/circle-play.svg?raw';
+import captionsIcon from 'lucide-static/icons/closed-caption.svg?raw';
+import copyIcon from 'lucide-static/icons/copy.svg?raw';
+import framingIcon from 'lucide-static/icons/crop.svg?raw';
+import downloadIcon from 'lucide-static/icons/download.svg?raw';
+import likeIcon from 'lucide-static/icons/heart.svg?raw';
+import historyIcon from 'lucide-static/icons/history.svg?raw';
+import shortcutsIcon from 'lucide-static/icons/keyboard.svg?raw';
+import shareIcon from 'lucide-static/icons/link-2.svg?raw';
+import autoIcon from 'lucide-static/icons/list-end.svg?raw';
+import fullscreenIcon from 'lucide-static/icons/maximize.svg?raw';
+import repliesIcon from 'lucide-static/icons/message-circle.svg?raw';
+import shrinkIcon from 'lucide-static/icons/minimize.svg?raw';
+import systemIcon from 'lucide-static/icons/monitor.svg?raw';
+import moonIcon from 'lucide-static/icons/moon.svg?raw';
+import sizeIcon from 'lucide-static/icons/move-diagonal-2.svg?raw';
+import pauseIcon from 'lucide-static/icons/pause.svg?raw';
+import restoreIcon from 'lucide-static/icons/picture-in-picture.svg?raw';
+import floatIcon from 'lucide-static/icons/picture-in-picture-2.svg?raw';
+import playIcon from 'lucide-static/icons/play.svg?raw';
+import powerIcon from 'lucide-static/icons/power.svg?raw';
+import rabbitIcon from 'lucide-static/icons/rabbit.svg?raw';
+import refreshIcon from 'lucide-static/icons/refresh-cw.svg?raw';
+import repostIcon from 'lucide-static/icons/repeat-2.svg?raw';
+import resetIcon from 'lucide-static/icons/rotate-ccw.svg?raw';
+import settingsIcon from 'lucide-static/icons/settings.svg?raw';
+import appearanceIcon from 'lucide-static/icons/settings-2.svg?raw';
+import phoneIcon from 'lucide-static/icons/smartphone.svg?raw';
+import sunIcon from 'lucide-static/icons/sun.svg?raw';
+import warningIcon from 'lucide-static/icons/triangle-alert.svg?raw';
+import turtleIcon from 'lucide-static/icons/turtle.svg?raw';
+import volumeIcon from 'lucide-static/icons/volume-2.svg?raw';
+import muteIcon from 'lucide-static/icons/volume-x.svg?raw';
+import closeIcon from 'lucide-static/icons/x.svg?raw';
+
+/** Lucide icons of the player, by name. */
+const icons = {
+  reels: reelsIcon,
+  play: playIcon,
+  pause: pauseIcon,
+  volume: volumeIcon,
+  mute: muteIcon,
+  download: downloadIcon,
+  float: floatIcon,
+  restore: restoreIcon,
+  close: closeIcon,
+  fullscreen: fullscreenIcon,
+  shrink: shrinkIcon,
+  replies: repliesIcon,
+  'fullscreen-comments': repliesIcon,
+  'fullscreen-comments-pause': pauseIcon,
+  external: externalIcon,
+  quality: qualityIcon,
+  appearance: appearanceIcon,
+  sun: sunIcon,
+  moon: moonIcon,
+  system: systemIcon,
+  size: sizeIcon,
+  framing: framingIcon,
+  check: checkIcon,
+  auto: autoIcon,
+  shortcuts: shortcutsIcon,
+  reset: resetIcon,
+  up: upIcon,
+  down: qualityIcon,
+  like: likeIcon,
+  repost: repostIcon,
+  bookmark: bookmarkIcon,
+  share: shareIcon,
+  turtle: turtleIcon,
+  rabbit: rabbitIcon,
+  captions: captionsIcon,
+  'arrow-right': arrowRightIcon,
+  cast: castIcon,
+  'chevron-right': chevronRightIcon,
+  copy: copyIcon,
+  power: powerIcon,
+  refresh: refreshIcon,
+  phone: phoneIcon,
+  warning: warningIcon,
+  back: backIcon,
+  history: historyIcon,
+  settings: settingsIcon,
+} as const;
+export type IconName = keyof typeof icons;
+
+/** Inline SVG markup of an icon, hidden from assistive technology (buttons carry the label). */
+export const icon = (name: IconName): string => {
+  const markup = icons[name];
+  return markup.slice(markup.indexOf('<svg')).replace('<svg', '<svg aria-hidden="true" focusable="false"');
+};
+
+/** Raw Lucide markup of an icon (constant, bundled with the package). */
+export const iconMarkup = (name: IconName): string => icons[name];
+
+export const isIconName = (value: string): value is IconName => Object.hasOwn(icons, value);

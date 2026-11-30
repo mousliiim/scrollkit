@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="ScrollKit"><defs>
+ <linearGradient id="back" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#a8a8a8"/><stop offset=".34" stop-color="#656565"/><stop offset="1" stop-color="#343434"/></linearGradient>
+ <linearGradient id="middle" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#d7d7d7"/><stop offset=".42" stop-color="#9a9a9a"/><stop offset="1" stop-color="#666666"/></linearGradient>
+ <linearGradient id="front" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#ffffff"/><stop offset=".55" stop-color="#e6e6e6"/><stop offset="1" stop-color="#b8b8b8"/></linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#ffffff" stop-opacity=".65"/><stop offset=".65" stop-color="#ffffff" stop-opacity=".07"/><stop offset="1" stop-color="#000000" stop-opacity=".25"/></linearGradient>
+ <linearGradient id="tile" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#303030"/><stop offset=".5" stop-color="#1b1b1b"/><stop offset="1" stop-color="#101010"/></linearGradient>
+ <linearGradient id="lighttile" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#d6d6d6"/></linearGradient>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#151515"/><stop offset=".56" stop-color="#0b0b0b"/><stop offset="1" stop-color="#101010"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#94b9d1" stop-opacity=".13"/><stop offset="1" stop-color="#94b9d1" stop-opacity="0"/></radialGradient>
+ <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#85b7d1"/><stop offset="1" stop-color="#a6c9db" stop-opacity=".1"/></linearGradient>
+ </defs><g transform="translate(0 0) scale(1)"><path transform="matrix(1 -.275 0 1 12 35)" d="M 14 0 H 91 Q 105 0 105 14 V 67 Q 105 81 91 81 H 14 Q 0 81 0 67 V 14 Q 0 0 14 0 Z" fill="#6e6e6e"/><path transform="matrix(1 -.275 0 1 30 55)" d="M 14 0 H 91 Q 105 0 105 14 V 67 Q 105 81 91 81 H 14 Q 0 81 0 67 V 14 Q 0 0 14 0 Z" fill="#aaa"/><path transform="matrix(1 -.275 0 1 48 75)" d="M 14 0 H 91 Q 105 0 105 14 V 67 Q 105 81 91 81 H 14 Q 0 81 0 67 V 14 Q 0 0 14 0 Z" fill="#f2f2f2"/><path transform="matrix(1 -.275 0 1 48 75)" d="M 43 25 Q 40 22 40 27 V 54 Q 40 59 45 56 L 68 43 Q 73 40 68 37 Z" fill="#111111"/></g></svg>

@@ -1,0 +1,230 @@
+import { expect, type Page, test } from '@playwright/test';
+import { type ExtensionSession, launchExtension } from './support/extension';
+import { HOME_TWEETS, installXSite, MIXER_TWEETS, REPLIES, type XSite } from './support/x-site';
+
+test.describe.configure({ mode: 'serial' });
+
+let session: ExtensionSession;
+let site: XSite;
+let page: Page;
+
+const player = () => page.locator('#scrollkit-player');
+const activeVideo = () => page.locator('#scrollkit-player .frame.is-active video');
+const videoState = () =>
+  activeVideo().evaluate((video: HTMLVideoElement) => ({
+    time: video.currentTime,
+    paused: video.paused,
+    muted: video.muted,
+    rate: video.playbackRate,
+    src: video.currentSrc,
+    readyState: video.readyState,
+  }));
+const activeIndex = () => page.locator('#scrollkit-player .frame.is-active').getAttribute('data-index');
+const ALL_NAMES = [...HOME_TWEETS, ...MIXER_TWEETS].map(tweet => tweet.name);
+
+test.beforeAll(async () => {
+  session = await launchExtension();
+  site = await installXSite(session.context);
+  page = await session.context.newPage();
+  await page.goto('https://x.com/home');
+});
+
+test.afterAll(async () => {
+  await session?.close();
+});
+
+test('the observer wraps fetch in the MAIN world before any page script runs', async () => {
+  const native = await page.evaluate(() => (window as unknown as { __observerAtStart?: string }).__observerAtStart);
+  expect(native).not.toBe('fetch');
+  expect(await page.evaluate(() => String(window.fetch).includes('[native code]'))).toBe(false);
+  // The page's first timeline request was observed and its videos reached the content script.
+  await expect.poll(() => site.requests.some(request => request.name === 'HomeTimeline')).toBe(true);
+});
+
+test('the launcher opens the vertical player on a playing video with its post', async () => {
+  await expect(page.locator('#scrollkit-launcher')).toBeVisible();
+  await page.locator('#scrollkit-launcher').click();
+  await expect(player()).toBeVisible();
+  await expect(activeVideo()).toHaveAttribute('src', /^https:\/\/video\.twimg\.com\/ext_tw_video\//);
+  await expect.poll(async () => (await videoState()).time, { timeout: 15_000 }).toBeGreaterThan(0.2);
+  const author = await page.locator('#scrollkit-player .post .author').textContent();
+  expect(ALL_NAMES).toContain(author);
+  const stage = await player().locator('#video-stage').boundingBox();
+  const post = await player().locator('.post-bar').boundingBox();
+  expect(stage).not.toBeNull();
+  expect(post).not.toBeNull();
+  expect(post?.x ?? 0).toBeGreaterThanOrEqual((stage?.x ?? 0) + (stage?.width ?? 0));
+  // Home mixers are requested to fill the feed.
+  await expect.poll(() => site.requests.some(request => request.name === 'TVHomeMixer')).toBe(true);
+});
+
+test('keyboard shortcuts drive playback, speed, framing, theme and help', async () => {
+  const first = await activeIndex();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(activeIndex).not.toBe(first);
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(activeIndex).toBe(first);
+
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await videoState()).paused).toBe(true);
+  const before = (await videoState()).time;
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await videoState()).time).toBeGreaterThan(before + 0.5);
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await videoState()).paused).toBe(false);
+
+  await page.keyboard.press('m');
+  await expect.poll(async () => (await videoState()).muted).toBe(true);
+  await page.keyboard.press('m');
+  await expect.poll(async () => (await videoState()).muted).toBe(false);
+
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(async () => (await videoState()).rate).toBe(1.25);
+  await page.keyboard.press('0');
+  await expect.poll(async () => (await videoState()).rate).toBe(1);
+
+  const fit = await player().getAttribute('data-fit');
+  await page.keyboard.press('v');
+  await expect(player()).not.toHaveAttribute('data-fit', fit ?? '');
+  await page.keyboard.press('v');
+  await expect(player()).toHaveAttribute('data-fit', fit ?? '');
+
+  const theme = await player().getAttribute('data-theme');
+  await page.keyboard.press('t');
+  await expect(player()).not.toHaveAttribute('data-theme', theme ?? '');
+  await page.keyboard.press('t');
+
+  await page.keyboard.press('?');
+  await expect(page.locator('#scrollkit-player #menu-help')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#scrollkit-player #menu-help')).toBeHidden();
+});
+
+test('preferences are stored under the scrollkit: keys', async () => {
+  await page.locator('#scrollkit-player [data-menu="appearance"]').click();
+  await page.locator('#scrollkit-player [data-action="auto-next"]').click();
+  await expect(page.locator('#scrollkit-player [data-action="auto-next"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('scrollkit:auto-next'))).toBe('true');
+  await page.locator('#scrollkit-player [data-action="auto-next"]').click();
+  expect(await page.evaluate(() => localStorage.getItem('scrollkit:auto-next'))).toBe('false');
+  await page.keyboard.press('Escape');
+});
+
+test('the speed flyout holds a temporary rate and returns to the chosen one', async () => {
+  await page.locator('#scrollkit-player [data-menu="speed"]').click();
+  const hold = page.locator('#scrollkit-player [data-hold-rate="2"]');
+  await hold.hover();
+  await page.mouse.down();
+  await expect.poll(async () => (await videoState()).rate, { timeout: 5000 }).toBe(2);
+  await page.mouse.up();
+  await expect.poll(async () => (await videoState()).rate, { timeout: 5000 }).toBe(1);
+  await page.keyboard.press('Escape');
+});
+
+test('replies load from X and post actions update after confirmation', async () => {
+  // Replies are open by default the first time; R closes them afterwards.
+  await expect(page.locator('#scrollkit-player .reply-list li').first()).toBeVisible();
+  await expect(page.locator('#scrollkit-player .reply-list')).toContainText(REPLIES[0].text);
+  expect(site.requests.some(request => request.name === 'TweetDetail')).toBe(true);
+  await page.keyboard.press('r');
+
+  const like = page.locator('#scrollkit-player button[data-action="like"]');
+  await expect(like).toHaveAttribute('aria-pressed', 'false');
+  await like.click();
+  await expect(like).toHaveAttribute('aria-pressed', 'true');
+  const mutation = site.requests.find(request => request.name === 'FavoriteTweet');
+  expect(mutation?.method).toBe('POST');
+  expect(mutation?.body).toMatchObject({ variables: { tweet_id: expect.stringMatching(/^\d+$/) } });
+  for (const action of ['repost', 'bookmark']) {
+    const button = player().locator(`button[data-action="${action}"]`);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+  }
+});
+
+test('the history lists the videos of the session and plays one again', async () => {
+  const first = await activeIndex();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(activeIndex).not.toBe(first);
+  await page.keyboard.press('h');
+  const history = page.locator('#scrollkit-player .history');
+  await expect(history).toBeVisible();
+  await expect(page.locator('#scrollkit-player .panel-tab[data-action="history"]')).toHaveAttribute('aria-expanded', 'true');
+  const items = history.locator('.history-item');
+  expect(await items.count()).toBeGreaterThanOrEqual(2);
+  await expect(items.first()).toHaveAttribute('aria-current', 'true');
+  await expect(items.first().locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
+  const thumbnail = await items.first().locator('.history-thumb').boundingBox();
+  expect(thumbnail?.width).toBe(thumbnail?.height);
+  for (const action of ['like', 'repost', 'bookmark']) {
+    await expect(items.nth(1).locator(`.history-action[data-kind="${action}"]`)).toBeVisible();
+  }
+  await items.nth(1).click();
+  await expect.poll(activeIndex).toBe(first);
+  await expect(items.first()).toHaveAttribute('aria-current', 'true');
+  // Replies and history share the column: opening one closes the other.
+  await page.keyboard.press('r');
+  await expect(history).toBeHidden();
+  await expect(page.locator('#scrollkit-player .thread')).toBeVisible();
+  await page.keyboard.press('r');
+  await expect(page.locator('#scrollkit-player .thread')).toBeHidden();
+});
+
+test('closing returns focus to the launcher and pauses nothing on the page afterwards', async () => {
+  await page.keyboard.press('Escape');
+  await expect(player()).toBeHidden();
+  await expect(page.locator('#scrollkit-launcher')).toBeFocused();
+  expect(await page.locator('#scrollkit-player video').count()).toBe(0);
+});
+
+test('the button on a native video starts the player on that exact video', async () => {
+  const target = HOME_TWEETS[2];
+  const button = page.locator(`article:has(a[href="/${target.handle}/status/${target.id}"]) .scrollkit-on-video`);
+  await expect(button).toBeAttached();
+  await button.click({ force: true });
+  await expect(player()).toBeVisible();
+  await expect(page.locator('#scrollkit-player .post .author')).toHaveText(target.name);
+  await expect(activeVideo()).toHaveAttribute('src', new RegExp(`/ext_tw_video/${target.id}/`));
+  await page.keyboard.press('Escape');
+});
+
+test('the watch history skips videos already seen in a new Home session', async () => {
+  const stored = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('scrollkit:watched:777') ?? '[]') as [string, number][],
+  );
+  const watched = new Set(stored.flatMap(([alias]) => alias.match(/^media:ext_tw_video:(\d+)$/)?.[1] ?? []));
+  expect(watched.size).toBeGreaterThan(0);
+  await page.locator('#scrollkit-launcher').click();
+  const caughtUp = page.locator('#scrollkit-player .empty:not([hidden]) [role="status"]', {
+    hasText: 'You’re caught up for now.',
+  });
+  await expect(activeVideo().or(caughtUp)).toBeAttached();
+  if (await activeVideo().count()) {
+    const id = (await activeVideo().getAttribute('src'))?.match(/ext_tw_video\/(\d+)\//)?.[1];
+    expect(watched.has(id ?? '')).toBe(false);
+  }
+  await page.keyboard.press('Escape');
+});
+
+test('opening and closing repeatedly keeps at most five mounted videos and no leftovers', async () => {
+  const button = page.locator('.scrollkit-on-video').first();
+  for (let round = 0; round < 6; round++) {
+    await button.click({ force: true });
+    await expect(activeVideo()).toBeAttached();
+    expect(await page.locator('#scrollkit-player video').count()).toBeLessThanOrEqual(5);
+    await page.keyboard.press('Escape');
+    await expect(player()).toBeHidden();
+  }
+  expect(await page.locator('#scrollkit-player video').count()).toBe(0);
+  expect(await page.locator('#scrollkit-launcher').count()).toBe(1);
+});
+
+test('SPA navigation keeps one launcher and the player works on the new route', async () => {
+  await page.locator('a[data-spa]').click();
+  await expect(page).toHaveURL(/\/explore$/);
+  expect(await page.locator('#scrollkit-launcher').count()).toBe(1);
+  await page.locator('.scrollkit-on-video').first().click({ force: true });
+  await expect(player()).toBeVisible();
+  await expect(activeVideo()).toBeAttached();
+  await page.keyboard.press('Escape');
+});

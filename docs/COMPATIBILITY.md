@@ -1,0 +1,186 @@
+# Compatibility, decisions and verified features
+
+This page lists what ScrollKit stores and keeps stable, the technical decisions behind the codebase, the features it
+must keep, and how each one is verified.
+
+## Stable data and interfaces
+
+| Data | Where it lives | Notes |
+| --- | --- | --- |
+| Player preferences (`quality`, `auto-next`, `captions`, `pip-size`, `video-fit`, `split`, `theme`, `auto-replies`, `replies-open`, `replies-speed`, fullscreen comment settings) | x.com `localStorage`, `scrollkit:*` | Survive reinstalling the extension (the site's storage outlives the extension id). |
+| Watch history (`scrollkit:watched[:<account>]`) | x.com `localStorage` + `chrome.storage.local` (`history:watched*`) | 14 days, at most 1600 entries per account. |
+| Language | `chrome.storage.local` (`scrollkit-language`) | Chrome gives each unpacked folder its own extension id and storage: loading ScrollKit from another folder starts from the browser language. |
+| Remote/screen language | relay origin `localStorage` (`scrollkit-language`) | |
+| Remote tab | `chrome.storage.session` (`scrollkitRemoteTab`) | Session data. |
+| Remote launcher folder | `chrome.storage.local` (`scrollkitRelayFolder`) | Shown by the popup the next time the relay is not running. |
+| Phone and screen sessions | relay memory, cookies `scrollkit-remote` (path `/`) / `scrollkit-screen` (path `/api/`) | Phones: 4 h; screens: 4 h, or 30 days when remembered. Restarting the relay asks phones and non-remembered screens to pair again. |
+| Desktop key | `chrome.storage.local` (`scrollkitRelayKey`) | Random key the relay issued to this browser; only its SHA-256 hash is kept by the relay. |
+| Relay state | `relay.json` (mode 0600) in `%APPDATA%\ScrollKit`, `~/Library/Application Support/ScrollKit` or `$XDG_CONFIG_HOME/scrollkit` (`SCROLLKIT_RELAY_STATE` overrides) | Hashes of desktop keys and of remembered screens' tokens, with names and expiry. `--no-persist` keeps everything in memory, `--forget-devices` clears it. |
+
+Kept stable for phones, screens and bookmarks: relay port `4781`, routes `/`, `/screen`, `/screen/`, `/screen-boot.js`,
+`/screen.js`, `/icon.png`, the command `node remote/server.mjs --lan` (with `--lan`, `--configure-lan`, `--lang`; new:
+`--tls-cert`, `--tls-key`, `--no-persist`, `--forget-devices`), the Host/Origin/loopback checks, the pairing code
+format and limits, and the command set (see [PROTOCOL.md](PROTOCOL.md)). The extension and the relay ship together
+and must come from the same version. The media route of version 1.0 (`/api/screen/media?url=`) answers 410: screens
+load the current pages from the relay, so nothing outside a running relay depended on it.
+
+### Windows and WSL
+
+`--lan` creates the firewall rule `ScrollKitRemoteWindows` or `ScrollKitRemoteWSL` (scoped to the local subnet) and, in
+WSL NAT mode, a port forward from the Windows LAN address to WSL. When the relay later runs on Windows, the forward
+left by a WSL relay is removed (it would take the traffic first). This path needs administrator rights and is
+verified manually (see below); the scripts are parsed by PowerShell in the checks.
+
+## Decisions
+
+- **D1** pnpm workspace (`apps/*`, `packages/*`, `packages/adapters/*`), pnpm 12 with its minimum release age
+  policy; only esbuild may run install scripts.
+- **D2** TypeScript strict with `noUncheckedIndexedAccess`; tests are type-checked with a relaxed config because
+  fakes are partial.
+- **D3** Biome for lint and format.
+- **D4** WXT for the extension, auto-imports disabled (`imports.autoImport: false`).
+- **D5** The in-page player stays vanilla TypeScript in a Shadow DOM: it is updated at media rate, moves into the
+  Document Picture-in-Picture window and loads on every x.com page. React is used for the popup and the phone remote.
+  The external screen stays vanilla with an ES5 bootstrap for TV browsers.
+- **D6** Zod (`zod/mini`) at boundaries; TV-facing modules (`media.ts`, `screen.ts`) and constants stay Zod-free.
+- **D7** No CSS framework: hand-written stylesheets on shared tokens (`packages/ui/src/tokens.css`), native
+  `<dialog>`, Floating UI and Lucide.
+- **D8** Transports: HTTP long poll (desktop), polling every 1.2 s (phones), SSE with polling fallback (screen).
+  WebSocket was not adopted (measured latency is already ~30 ms; TV browsers handle HTTP/SSE more reliably).
+- **D9** The relay is one dependency-free ES module; pages are built with stable file names.
+- **D10** E2E builds (`dist/chrome-mv3-e2e`) grant the relay host permission; release builds keep it optional.
+- **D11** Platform SDK with declarative capabilities; X is the first adapter (`packages/adapters/x`). The SDK, core,
+  protocol, storage, ui and i18n never import an adapter (tested). See [ADAPTERS.md](ADAPTERS.md).
+- **D12** Brand assets are versioned once in `assets/brand` and copied into builds; no web fonts.
+- **D13** Version reset to 1.0.0 for the first ScrollKit release.
+- **D14** Adaptive Media Engine ([MEDIA-ENGINE.md](MEDIA-ENGINE.md)): adapters describe media (`MediaDescriptor`) and
+  declare a `PlatformDelivery`; the relay plans per receiver and serves opaque ids. The planner is pure
+  (`@scrollkit/core/media`).
+- **D15** One receiver runtime in ES5 for every browser (`apps/screen/src/boot.ts` + `src/runtime`), sharing the
+  synchronization clock with core; the ES module only refines capabilities. No React on screens.
+- **D16** Transports unchanged in kind: SSE + polling for screens, long poll for the desktop, polling for phones,
+  HTTP byte ranges for media. No WebSocket, no WebRTC (see PROTOCOL.md).
+- **D17** RAM-only block cache (128 KiB blocks, 2 MiB spans, 96 MiB budget), no disk cache; prefetch limited to the
+  start (and MP4 index) of the next/previous media.
+- **D18** Desktop key with trust on first use and an approval code printed by the relay for further browsers.
+- **D19** Optional HTTPS on port 4782 with the person's certificate; plain HTTP stays on loopback in that mode.
+- **D20** Remux, transcoding, HLS/DASH proxying and mDNS are documented extension points, not shipped.
+
+## Bugs fixed
+
+- **B1** HLS subtitle playlists never loaded (`captionCues(...).catch` on an array). Captions from `.m3u8`
+  renditions work; a failing segment no longer drops the whole track.
+- **B2** The phone remote stopped working for good when Chrome stopped the extension's service worker during a long
+  poll (Chrome rejects the pending message; the content script treated the rejection as "remote disabled"). It now
+  retries after 250 ms and only stops when the extension context is gone. This also made two browser tests flaky
+  (about one run in two on the previous code). A remaining race in the search test (the helper tab can close before
+  the test sees it) was fixed by checking the search request instead; `remote.spec.ts` then passed 10 runs out of 10.
+- **B4** On Windows, a port forward left by a relay that ran in WSL (`portproxy` on the LAN address, port 4781)
+  took the traffic before a relay started on Windows: the LAN check failed and phones reached nothing. The Windows
+  setup now removes that forward when ScrollKit created it, and a relay refuses to start when another one already
+  answers on this computer (another window or WSL).
+- **B5** The popup listed the relay's LAN address before it was verified. The relay now publishes addresses only
+  once they answer (`lan: checking | ready | unavailable | off`) and the popup explains a failure.
+- **B3** The release workflow interpolated a manual input into a shell script; it is now passed through the
+  environment.
+- **B6** The modern screen module reloaded the primary source on every new state after switching to a fallback
+  (`loadSource(media.url)` in `showPlayback`), so a failing primary was retried forever and the fallback list ran
+  out. The new runtime keeps the working source for a media; regression test in `apps/screen/test/boot.test.ts`.
+- **B7** Screen bootstrap and module had two divergent synchronization engines (2 s seek tolerance without rate
+  correction in the bootstrap). Both now use `screenClock`.
+- **B8** TV codec probes could rule out original H.264 MP4 files before playback, and Diagnostics used `Object.hasOwn`,
+  which is absent in older browsers. The relay now allows a TV to try the original MP4 and the ES5 panel exposes the plan reason.
+
+## Feature matrix
+
+Every feature below exists in the current build. "Verified" names the automated check (unit = Vitest, e2e =
+Playwright against the synthetic x.com and an in-process relay) or "manual" when a person has to check it.
+
+| # | Feature | Verified |
+| --- | --- | --- |
+| F1 | MAIN-world network observer at document_start (fetch + XHR) | e2e (fetch wrapped before page scripts) + manifest check |
+| F2 | Clip extraction & sanitization (MP4 only, twimg allowlist, protected/withheld flag) | unit models/contracts |
+| F3 | Launcher button (fixed) + per-video "Play in ScrollKit" buttons | e2e (launcher, per-video button) |
+| F4 | Vertical feed, scroll snapping, ±2 mounted frames | e2e (≤5 mounted videos) |
+| F5 | Discovery: current timeline, Home mixers (TVHomeMixer, MediaTabVideoMixer), related (ImmersiveMedia) | unit feed + e2e (Home mixers) |
+| F6 | Start from a specific post/video (seed by post, poster, source) | unit feed + e2e (exact video from button) |
+| F7 | Topic search (native X search in hidden tab, pagination) | unit feed + e2e (helper-tab search) |
+| F8 | Shuffle | unit feed + e2e remote |
+| F9 | Watch history (14 days, per account, skip seen) | unit storage/feed + e2e |
+| F10 | Play/pause, previous/next, ±5 s, wheel scrub | e2e player + remote |
+| F11 | Volume, mute/unmute | e2e player + remote |
+| F12 | Speed 0.25×–2× with smooth ramp, presets, reset | unit rate + e2e |
+| F13 | Hold ½× / 2× (player and phone) | e2e (hold 2×) |
+| F14 | A–B loop with requestVideoFrameCallback | manual |
+| F15 | Quality menu (auto adaptive, best, fixed) | unit pickVariant |
+| F16 | Download MP4 | manual |
+| F17 | Document Picture-in-Picture mini player + sizes (compact/balanced/large) | layouts rendered at mini sizes (screenshot suite); PiP window manual |
+| F18 | Fullscreen in tab, presentation fullscreen (window) from phone | manual |
+| F19 | Fit / fill | e2e player + remote |
+| F20 | Captions (embedded tracks, HLS WebVTT playlists) | unit (HLS bug B1 fixed) |
+| F21 | Auto-next | e2e (preference stored) |
+| F22 | Replies panel, nested replies, load more, profile card | unit + e2e |
+| F23 | Replies auto-scroll (+ speed 0.5–2×, new) | e2e state (screenshot suite); scrolling behaviour manual |
+| F24 | Fullscreen on-screen comments (size, transparency, speed, pause) | unit conversation |
+| F25 | Fullscreen post caption + idle hiding | unit fullscreen-idle |
+| F26 | Like / repost / bookmark (GraphQL + native fallbacks, bookmark helper tab) | unit + e2e (like confirmed) |
+| F27 | Copy post link | manual |
+| F28 | Theme system/light/dark | e2e |
+| F29 | Keyboard shortcuts + help panel, focus trap | e2e |
+| F30 | French/English (popup, player, remote, screen, relay CLI/errors) | unit + e2e (popup → player FR) |
+| F31 | Popup: state, open/return player, reload X, go to X | e2e popup |
+| F32 | Phone remote enable/disable + pairing code + LAN URLs | e2e remote |
+| F33 | Phone pairing (6 digits, rate limit, cookie session 4 h) | e2e + security tests |
+| F34 | Phone controls (transport, speed, volume, replies, display settings, captions, auto-next) | e2e remote |
+| F35 | Phone comments list with pagination | e2e remote |
+| F36 | Phone post actions with result tracking | e2e remote |
+| F37 | Phone discovery (search/shuffle) with progress | e2e remote |
+| F38 | External screen pairing, SSE + polling, ES5 fallback | unit boot + e2e |
+| F39 | Screen playback sync (clock, drift correction, loop wrap) | unit + e2e (drift < 1.5 s) |
+| F40 | Screen media proxy + fallbacks (≤480p preferred) | unit + e2e (proxy only) |
+| F41 | Audio transfer to screen | e2e |
+| F42 | Screen overlays (caption, subtitle, fullscreen comment) | unit boot |
+| F43 | Restricted media excluded from screen | unit contracts |
+| F44 | Reconnection (remote offline, SSE retry, snapshot timeout) | e2e (relay outage) |
+| F45 | Windows LAN firewall + WSL NAT portproxy auto-configuration | manual (UAC elevation) |
+| F46 | Windows installer (cmd + PowerShell) and portable ZIP | installer run on Windows + ZIP tested |
+| F47 | Pause page videos while the player is open | e2e |
+| F48 | Resizable split between video and replies (pointer + keyboard) | manual |
+| F49 | Resume position & loop per clip when navigating back | manual |
+| F50 | Engagement counts (likes/reposts/bookmarks) in player, fullscreen caption and comments | e2e |
+| F51 | Platform registry, capabilities and adapter contract | unit (platform-sdk, adapter-x) |
+| F52 | Phone remote views (Remote, Discover, Replies, Screens) driven by platform capabilities | e2e remote + screenshot suite |
+| F53 | Popup: platform context, mini player action, relay panel (code, addresses, copy, devices), screen instructions | e2e popup + screenshot suite |
+| F55 | Double-click remote launchers (Windows, macOS/Linux): reuse an installed Node.js (PATH, installers, nvm, Volta, Scoop, Homebrew, fnm, asdf) or download it; register `scrollkit://start-remote` and a Start menu shortcut (Windows) so the popup can start the remote; the installer does the same | download + checksum + reuse run on Linux and Windows (`-NoStart`); relay start with `--lan` manual |
+| F56 | Post author and description stay visible above the replies, with "Show more"; explicit "Show/Hide comments (n)" button | screenshot suite + e2e player |
+| F57 | Media descriptors from the X adapter (renditions, sizes, codec hints, bitrates, restrictions) | unit relay/protocol |
+| F58 | Opaque media ids, per-screen grants, epochs, expiry; arbitrary URLs refused | unit + integration (engine) + e2e |
+| F59 | Receiver capability detection (canPlayType, MSE, MediaCapabilities, features, display) and negotiation | unit (runtime) + e2e (diagnostics) |
+| F60 | Playback Planner (direct play, alternatives, explicit refusal) and quality modes | unit (planner) + integration |
+| F61 | Quality Controller with hysteresis, throughput from measurements | unit |
+| F62 | Byte ranges (206/200/416, suffix, open, If-Range), block cache, read-ahead with backpressure | unit + integration |
+| F63 | Prefetch of the next media (head, MP4 index at the end), preemption by current playback | unit + integration |
+| F64 | Universal ES5 receiver runtime, explicit state machine, classified errors, bounded retries | unit (runtime, B6) + e2e (Chromium, Firefox) |
+| F65 | Synchronization with relay clock offset estimation (epoch/seq ordering) | unit + e2e + benchmark |
+| F66 | Several screens at once, each with its own plan | integration + e2e |
+| F67 | Audio ownership confirmed by the screen, return to the desktop on disconnect | integration + e2e |
+| F68 | Device management: rename, remember (30 days), revoke, revoke all, quality per screen | integration + e2e |
+| F69 | Desktop key and approval code; phone code single use and rotating | unit + integration + e2e |
+| F70 | Connection Doctor (phone, popup data, screen panel) with local export without secrets | integration + e2e |
+| F71 | QR codes: popup (remote address), screen lobby (screen code) | unit (decode with jsqr) + screenshots |
+| F72 | Optional HTTPS for the local network (`--tls-cert`, `--tls-key`) | unit (tls) |
+
+## Manual verification still needed
+
+No X account, physical device or administrator rights are available to the automated checks:
+
+- On the real X with a signed-in account: the whole flow, including post actions and topic search.
+- Document Picture-in-Picture window (F17), window fullscreen from the phone (F18), A–B loop (F14), download (F16),
+  copy link (F27), split drag (F48), resume position (F49).
+- Windows / WSL `--lan` setup with elevation (F45), including the removal of a WSL forward when the relay moves to
+  Windows.
+- Safari on iOS and Android browsers for the remote; smart TV and console browsers for the screen — see the matrix and
+  the physical checklist in [RECEIVERS.md](RECEIVERS.md).
+- HTTPS mode with a certificate trusted by real devices (F72), and the LAN self-check on port 4782 on Windows/WSL.
+- Double-clicking the launchers on a real desktop (Windows SmartScreen, macOS Gatekeeper prompts) and the first relay
+  start they perform.

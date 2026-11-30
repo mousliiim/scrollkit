@@ -1,0 +1,110 @@
+# Utiliser ScrollKit
+
+[Installer ScrollKit](../README.fr.md#installation) · [English](USAGE.md)
+
+## Utilisation
+
+- **Ouvrir le lecteur** : le bouton ScrollKit d’une vidéo démarre sur celle-ci ; le raccourci ou le popup part de la
+  page actuelle.
+- **Naviguer** : faites défiler ou utilisez ↑/↓. Appuyez sur `?` pour voir tous les raccourcis.
+- **Réponses** : `R`, puis `A` pour le défilement auto. Le bouton `1×` voisin règle le rythme. Faire défiler la liste
+  vous-même met le défilement auto en pause quelques secondes.
+- **Mini-lecteur** : `P` ou **Mini-lecteur**. Sa taille se règle dans les paramètres (`Z`).
+- **Réglages** : l’icône de curseurs ouvre qualité, téléchargement, taille du mini-lecteur, lecture automatique,
+  thème, langue et raccourcis.
+
+## Télécommande mobile
+
+La télécommande et l’écran externe passent par un petit relais lancé sur votre ordinateur. Aucune connaissance
+technique n’est nécessaire :
+
+1. **Lancez la télécommande.** Sous Windows, ouvrez **ScrollKit Remote** dans le menu Démarrer (ou double-cliquez sur
+   **Start ScrollKit Remote (Windows)** dans le dossier extrait). Sous macOS et Linux, double-cliquez sur
+   **Start ScrollKit Remote (Mac, Linux)** (macOS, la première fois : clic droit puis Ouvrir). La première fois, il propose
+   de télécharger Node.js, le programme gratuit qui fait tourner le relais (environ 30 Mo, depuis nodejs.org, vérifié,
+   sans droits administrateur), sauf si Node.js 22+ est déjà installé. Gardez sa fenêtre ouverte. Sous Windows, acceptez
+   l’autorisation d’accès au réseau. Ensuite, le bouton **Démarrer la télécommande** du popup la lance pour vous
+   (Windows).
+2. **Connectez Chrome.** Sur X, ouvrez le popup ScrollKit et choisissez **Télécommande mobile**, puis autorisez la
+   connexion locale demandée par Chrome. Si le relais n’est pas encore lancé, le popup affiche ces étapes et se
+   connecte tout seul dès qu’il démarre.
+3. **Jumelez le téléphone.** Sur un téléphone du même réseau, scannez le QR code du popup ou ouvrez l’adresse
+   affichée (par exemple `http://192.168.1.20:4781`), puis saisissez le code à 6 chiffres. Chaque code ne sert qu’une
+   fois et change toutes les 10 minutes.
+
+Le premier navigateur qui se connecte à la télécommande est mémorisé par celle-ci. Un autre navigateur (ou Chrome
+après une réinstallation de ScrollKit) doit saisir dans le popup le code d’approbation affiché par la fenêtre de la
+télécommande.
+
+<details>
+<summary>Lancer le relais depuis un terminal</summary>
+
+Avec [Node.js](https://nodejs.org/) 22 ou plus récent installé, lancez dans le dossier extrait :
+
+```sh
+node remote/server.mjs --lan
+```
+
+`--lan` autorise les appareils de votre réseau local ; sans cette option, seul cet ordinateur peut se connecter.
+Sous Windows, ScrollKit ajoute une règle de pare-feu limitée à votre sous-réseau local (demande d’administrateur).
+
+</details>
+
+La télécommande propose quatre vues : **Télécommande** (en haut, la recherche de vidéos sur un thème et le
+hasard, puis la publication, le pavé avec la vitesse à gauche et le volume à droite, et l’affichage), **Historique**
+(les vidéos vues pendant la session ; un appui la relance), **Réponses** (lire les réponses sur le téléphone et
+piloter le panneau du lecteur) et **Écrans**.
+
+<details>
+<summary>WSL, pare-feu et dépannage</summary>
+
+- **WSL 2 (mode NAT)** : la même commande `--lan` configure la redirection et le pare-feu Windows, puis vérifie la
+  connexion. En mode miroir, WSL est directement sur votre réseau et peut nécessiter une règle de pare-feu Hyper-V
+  pour le port TCP `4781`. Lancer le relais depuis PowerShell Windows fonctionne aussi.
+  [Réseau WSL](https://learn.microsoft.com/windows/wsl/networking)
+- **Port** : le relais utilise toujours le port TCP `4781`. S’il est occupé, le relais l’indique ; fermez d’abord
+  l’autre relais.
+- **Le téléphone ne se connecte pas** : utilisez la dernière adresse affichée par le relais et vérifiez que les deux
+  appareils sont sur le même réseau. Les Wi-Fi invités et réseaux gérés bloquent souvent les échanges entre appareils.
+- **Sécurité** : le relais communique en HTTP non chiffré sur votre réseau local. Utilisez-le sur des réseaux de
+  confiance. Si vos appareils font confiance à un certificat pour cet ordinateur,
+  `node remote/server.mjs --lan --tls-cert cert.pem --tls-key key.pem` sert téléphones et écrans en HTTPS sur le port
+  `4782` (le HTTP reste alors limité à cet ordinateur).
+- **Diagnostic** : dans la télécommande, **Écrans → Diagnostic de connexion** montre ce que le relais et chaque écran
+  ont mesuré, et exporte un fichier sans code, clé ni adresse de vidéo pour un rapport de bug. Sur un écran, appuyez
+  sur `i` ou **Diagnostic**.
+
+</details>
+
+## Écran externe
+
+1. Télécommande active, ouvrez `http://<adresse de votre ordinateur>:4781/screen` dans le navigateur de l’autre
+   appareil (TV, console ou ordinateur). Le popup affiche cette adresse sous **Écran externe**.
+2. L’écran affiche un code à 6 chiffres et un QR code. Saisissez le code dans la télécommande, vue **Écrans** (ou
+   scannez le QR code avec le téléphone), ou dans le popup. Cochez **Mémoriser cet écran** pour le garder associé
+   30 jours, même après un redémarrage de la télécommande.
+3. L’écran lit la vidéo en cours, synchronisée avec votre ordinateur, dans la meilleure version qu’il sait lire.
+   **Activer le son** sur l’écran y déplace l’audio dès que l’écran le joue vraiment ; il revient sur l’ordinateur
+   quand l’écran se déconnecte.
+
+Plusieurs écrans peuvent lire en même temps. La télécommande les liste dans **Écrans** : renommer, déplacer le son,
+choisir la qualité (Automatique, Originale, Économie de données, Qualité maximale, Compatibilité maximale),
+mémoriser ou retirer chacun.
+
+La page de l’écran est une simple page web (rien à installer). Il faut un navigateur capable de lire la vidéo MP4
+(H.264). Testé dans Chromium ; les autres navigateurs, TV et consoles devraient fonctionner mais n’ont pas été testés
+sur de vrais appareils — voir [RECEIVERS.md](RECEIVERS.md) (tableau de compatibilité et liste de
+vérifications pour tester le vôtre). Les vidéos protégées ou restreintes sur X ne sont pas envoyées vers d’autres
+écrans.
+
+## Options de l’installation Windows
+
+L’installateur copie ScrollKit dans `%LOCALAPPDATA%\ScrollKit` et ajoute **ScrollKit Remote** au menu Démarrer.
+Lancez cette commande dans le dossier extrait pour personnaliser l’installation sous Windows.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup\install-windows.ps1 -Language fr
+# -InstallRoot <dossier>   installer ailleurs
+# -NoOpen                  ne pas ouvrir le guide dans Chrome
+# -NoShortcut              pas de raccourci de la télécommande dans le menu Démarrer
+```

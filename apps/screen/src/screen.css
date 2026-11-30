@@ -1,0 +1,186 @@
+@import '@scrollkit/ui/tokens.css';
+/*
+ * External screen (TV, console and desktop browsers). Colors are written as literals matching the ScrollKit
+ * tokens: some TV browsers predate CSS custom properties. Newer features sit behind @supports.
+ */
+:root { color-scheme: dark; color: #ededeb; background: #0b0b0b; font: 450 16px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; }
+body, h1, p { margin: 0; }
+[hidden] { display: none !important; }
+
+/* Lobby */
+#lobby { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
+.lobby-card { width: 100%; max-width: 1180px; padding: 36px; border: 1px solid #222222; border-radius: 24px; background: #131313; }
+.lobby-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; }
+.lobby-logo { display: block; width: 216px; height: auto; }
+.lobby-body { display: flex; align-items: center; justify-content: space-between; }
+.lobby-text { flex: 1 1 auto; max-width: 58ch; margin-right: 40px; }
+h1 { font-size: 40px; font-weight: 650; letter-spacing: -.035em; line-height: 1.1; }
+#lobby-help, #lobby-status { margin-top: 16px; color: #a5a5a5; font-size: 20px; }
+#lobby-help strong { color: #ededeb; font-weight: 600; }
+#screen-code {
+  display: block;
+  flex: none;
+  padding: 18px 20px 18px calc(20px + .16em);
+  border: 1px solid #2d2d2d;
+  border-radius: 20px;
+  background: #0b0b0b;
+  color: #ffffff;
+  text-align: center;
+  font: 650 84px/1.1 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  letter-spacing: .16em;
+}
+#screen-code:empty { display: none; }
+.lobby-pair { flex: none; text-align: center; }
+#lobby-qr { margin: 18px auto 0; }
+#lobby-qr-image svg { display: block; width: 168px; height: 168px; margin: 0 auto; border-radius: 12px; }
+#lobby-qr figcaption { margin-top: 8px; color: #a5a5a5; font-size: 16px; }
+button {
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid #3e3e3e;
+  border-radius: 12px;
+  color: #ededeb;
+  background: #1d1d1d;
+  font: inherit;
+  font-weight: 560;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:focus-visible, .language-select:focus-visible { outline: 3px solid #ffffff; outline-offset: 3px; }
+#new-code { margin-top: 20px; }
+.language-select { min-height: 48px; max-width: 100%; padding: 5px 8px; color: inherit; background: #1d1d1d; border: 1px solid #3e3e3e; border-radius: 12px; font: 560 16px Inter, -apple-system, "Segoe UI", sans-serif; }
+
+/* Viewer */
+#viewer { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: block; width: 100%; height: 100%; overflow: hidden; background: #000; z-index: 10; }
+#display-video { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: block; width: 100%; height: 100%; object-fit: contain; -webkit-object-fit: contain; background: #000; }
+#display-video[data-fit="fill"] { object-fit: cover; -webkit-object-fit: cover; }
+#subtitle { position: absolute; z-index: 1; bottom: 15%; left: 10%; width: 80%; margin: 0; padding: 8px 14px; border-radius: 8px; color: #ffffff; background: rgba(0, 0, 0, .82); font-size: 26px; text-align: center; white-space: pre-line; pointer-events: none; }
+.wait { position: absolute; top: 44%; left: 10%; width: 80%; padding: 18px 22px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 14px; color: #ededeb; background: rgba(19, 19, 19, .9); text-align: center; font-size: 24px; }
+.overlay { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: block; pointer-events: none; }
+.viewer-mark { position: absolute; top: 3%; left: 3%; z-index: 2; color: #ffffff; font: 650 22px/1 Inter, -apple-system, "Segoe UI", sans-serif; letter-spacing: -.02em; white-space: nowrap; opacity: .4; pointer-events: none; }
+/* Logo and name together, like a watermark (inline-block for old TV browsers without flexbox). */
+.viewer-mark img, .viewer-mark span { display: inline-block; vertical-align: middle; }
+.viewer-mark img { width: 1.8em; height: 1.8em; margin-right: .4em; }
+/* Caption and comment cards: same design as the player's fullscreen cards (apps/extension player.css).
+ * Written without flex gap, :has() or custom properties for older TV browsers. */
+.overlay-card {
+  position: absolute;
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 20px;
+  background: rgba(19, 19, 19, .9);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
+  color: #ffffff;
+  font-size: 24px;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+#caption { bottom: 3%; left: 3%; z-index: 2; width: 48%; max-width: 860px; font-size: 22px; }
+#screen-comment { top: 3%; right: 3%; z-index: 3; width: 48%; max-width: 900px; font-size: 26px; }
+.overlay-head { display: table; width: 100%; }
+.overlay-avatar { position: relative; display: table-cell; vertical-align: middle; width: 2.6em; height: 2.6em; }
+.overlay-avatar span, .overlay-avatar img {
+  display: block;
+  width: 2.6em;
+  height: 2.6em;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 50%;
+  background: #2a2a2a;
+  line-height: 2.6em;
+  text-align: center;
+  font-weight: 650;
+}
+.overlay-avatar img { position: absolute; top: 0; left: 0; object-fit: cover; }
+.overlay-identity { display: table-cell; vertical-align: middle; width: 100%; max-width: 0; padding-left: .6em; line-height: 1.25; }
+.overlay-identity strong { display: block; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.overlay-meta { margin: 0; overflow: hidden; color: #b4b4b4; font-size: .74em; text-overflow: ellipsis; white-space: nowrap; }
+.overlay-meta span:empty { display: none; }
+.overlay-meta span:not(:empty) + time:not([hidden])::before { content: "\00B7"; margin: 0 .45em; }
+.overlay-card > p { overflow: hidden; margin: .7em 0 0; color: #f2f2f0; line-height: 1.45; }
+#text { max-height: 5.8em; }
+#text:empty { display: none; }
+#comment-text { max-height: 7.25em; }
+.overlay-stats { margin-top: .75em; padding-top: .6em; border-top: 1px solid rgba(255, 255, 255, .14); color: #d2d2d2; font-size: .7em; font-weight: 560; }
+.overlay-stats span { display: inline-block; margin-right: 1.4em; white-space: nowrap; }
+.overlay-stats svg { width: 1.2em; height: 1.2em; margin-right: .4em; vertical-align: -.22em; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.overlay-stats [data-stat="repost"] svg { fill: none; stroke-width: 2.6; }
+.overlay-stats [data-stat="like"] svg { color: #f4b9ce; }
+.overlay-stats [data-stat="repost"] svg { color: #bde0c0; }
+.overlay-stats [data-stat="bookmark"] svg { color: #d5c4fa; }
+.tools { position: absolute; right: 3%; bottom: 3%; width: auto; text-align: right; pointer-events: auto; z-index: 4; opacity: 1; -webkit-transition: opacity .45s ease; transition: opacity .45s ease; }
+/* No movement for a few seconds: the buttons fade away (they come back on any mouse, touch or remote key). */
+#viewer[data-idle] .tools { opacity: 0; pointer-events: none; }
+#viewer[data-idle] { cursor: none; }
+.tools button { display: inline-block; min-height: 58px; margin-left: 10px; padding: 10px 20px 10px 16px; background: rgba(19, 19, 19, .92); border-color: rgba(255, 255, 255, .16); font-size: 20px; white-space: nowrap; }
+.tools button[aria-pressed="true"] { background: #ededeb; border-color: #ededeb; color: #111111; }
+/* Icon + label; the sound button shows the speaker or the muted speaker. */
+.tool-icon { display: inline-block; width: 1.2em; height: 1.2em; margin-right: .5em; vertical-align: -.24em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#screen-audio .icon-sound { display: none; }
+#screen-audio[aria-pressed="true"] .icon-sound { display: inline-block; }
+#screen-audio[aria-pressed="true"] .icon-muted { display: none; }
+
+/* Local diagnostics (Connection Doctor of this screen): readable from a couch, operable with a TV remote. */
+
+.doctor { position: absolute; top: calc(3% + 56px); left: 3%; z-index: 5; width: 46%; max-width: 760px; max-height: 88%; overflow: auto; padding: 20px 24px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 18px; background: rgba(11, 11, 11, .94); color: #ededeb; font-size: 18px; }
+.doctor-head { display: table; width: 100%; margin-bottom: 10px; }
+.doctor-head h2 { display: table-cell; vertical-align: middle; margin: 0; font-size: 24px; font-weight: 650; }
+.doctor-head button { float: right; }
+.doctor dl { margin: 0; }
+.doctor dt { float: left; clear: left; width: 34%; padding: 5px 0; color: #a5a5a5; }
+.doctor dd { margin: 0 0 0 36%; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; font-size: .9em; overflow-wrap: break-word; }
+
+@media (min-width: 1400px) {
+  .overlay-card { padding: 30px; }
+  #caption { font-size: 27px; }
+  #screen-comment { font-size: 32px; }
+  .tools button { min-height: 68px; font-size: 25px; }
+  .viewer-mark { font-size: 26px; }
+}
+@media (max-width: 900px) {
+  .lobby-body { display: block; }
+  .lobby-text { margin-right: 0; }
+  #screen-code { margin-top: 28px; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .overlay-card { padding: 12px; border-radius: 14px; }
+  #caption { bottom: 2%; left: 2%; width: 63%; font-size: 14px; }
+  #screen-comment { top: 2%; right: 2%; width: 63%; font-size: 15px; }
+  .tools { right: 2%; bottom: 2%; }
+  .tools button { min-height: 42px; margin-left: 3px; padding: 5px 8px; font-size: 13px; }
+  #subtitle { font-size: 16px; }
+  .wait { font-size: 18px; }
+  .viewer-mark { font-size: 14px; }
+  .doctor { width: 94%; font-size: 13px; }
+}
+@media (max-width: 700px) {
+  #lobby { padding: 16px; }
+  .lobby-card { padding: 24px; }
+  .lobby-header { margin-bottom: 28px; }
+  .lobby-logo { width: 150px; }
+  h1 { font-size: 30px; }
+  #lobby-help, #lobby-status { font-size: 16px; }
+  #screen-code { font-size: 46px; }
+}
+@supports (font-size: clamp(1px, 2vw, 3px)) {
+  @media (min-width: 701px) {
+    #lobby { padding: clamp(24px, 5vw, 80px); }
+    .lobby-card { padding: clamp(32px, 4.4vw, 72px); }
+    .lobby-logo { width: clamp(200px, 15vw, 300px); }
+    h1 { font-size: clamp(40px, 3.6vw, 66px); }
+    #lobby-help, #lobby-status { font-size: clamp(20px, 1.6vw, 28px); }
+    #screen-code { font-size: clamp(72px, 7.4vw, 124px); }
+  }
+}
+
+/* On a TV (landscape), cards and buttons scale with the screen like the player's fullscreen cards on the computer,
+ * instead of stopping at a fixed size. Browsers without clamp() keep the fixed sizes above. */
+@supports (font-size: clamp(1px, 2vw, 3px)) {
+  @media (orientation: landscape) {
+    .overlay-card { padding: clamp(16px, 1.5vw, 44px); border-radius: clamp(14px, 1.1vw, 30px); }
+    #screen-comment { top: 3%; right: 3%; width: 40vw; max-width: none; font-size: clamp(18px, 1.6vw, 60px); }
+    #caption { width: 40vw; max-width: none; font-size: clamp(16px, 1.4vw, 54px); }
+    .viewer-mark { font-size: clamp(16px, 1.15vw, 44px); }
+    .tools button { min-height: clamp(44px, 3.4vw, 120px); padding: clamp(6px, .55vw, 20px) clamp(14px, 1.1vw, 40px); font-size: clamp(14px, 1.05vw, 40px); }
+  }
+}

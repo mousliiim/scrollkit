@@ -1,0 +1,80 @@
+# Design system and brand assets
+
+## Identity
+
+- **ScrollKit — Control the feed.** Positioning: *A better way to watch, control and stream social video.*
+- Matte black, graphite, off-white and neutral greys; thin borders; compact but airy proportions; flat surfaces with
+  very light depth only where it helps (popovers, overlays on video).
+- The three stacked cards with a play triangle are the official mark. The grey gradients of the mark are part of
+  the logo; the interface itself uses no colored gradients.
+- Ice blue `#85B7D1` is a marketing accent (README banner, social preview) and never appears in the interface.
+  Status and social colors stay semantic (connection, error, like, repost, bookmark, speed below/above 1×).
+
+## Tokens
+
+`packages/ui/src/tokens.css` is the single source for every surface. Tokens are prefixed `--sk-` and scoped to
+`:root` (extension pages, relay pages) or `:host` (the player's Shadow DOM on x.com), so nothing leaks into the host
+page.
+
+| Group | Tokens |
+| --- | --- |
+| Palette | `background #0B0B0B`, `surface #131313`, `surface-elevated #181818`, `control #1D1D1D`, `border #2D2D2D`, `text #EDEDEB`, `text-secondary #A5A5A5`, `text-muted #909090`, `action #EDEDEB` on `action-text #111111` (light theme in the same file) |
+| Semantic | `success`, `danger`, `warning`, `like`, `repost`, `bookmark`, `speed-slow`, `speed-fast` |
+| Video | `video`, `video-bar`, `video-border`, `video-text`, `video-muted`, `video-track` — dark in every theme |
+| Type | `font` (Inter when installed, then the system UI font), `font-mono`, sizes `text-xs`…`text-xl`, weights |
+| Geometry | radii `xs`…`xl`, `pill`; spacing `space-1`…`space-8`; control heights; `touch` (44px) |
+| Motion | `ease`, `duration-fast/duration/duration-slow` (0 ms with `prefers-reduced-motion`) |
+| Layers | `z-overlay`, `z-controls`, `z-popover`, `z-toast` |
+
+Themes: dark (default), light (`data-theme="light"` on the root or the shadow host) and system (each surface
+resolves `prefers-color-scheme` and sets `data-theme`). The external screen writes its colors as literals because
+some TV browsers predate CSS custom properties.
+
+No web font is shipped: Inter is used when it is installed, otherwise the platform's UI font.
+
+## Components
+
+| Surface | Implementation | Notes |
+| --- | --- | --- |
+| Popup | React (`apps/extension/src/entrypoints/popup`) | Primary white action, rows for mini player / mobile remote / external screen; each relay row opens its own page with a back bar, so the popup never scrolls (Chrome caps it at 600px) |
+| Player and mini player | Vanilla TypeScript in a Shadow DOM (`apps/extension/src/player-view`) | Updated at media rate and moved into Document Picture-in-Picture; markup helpers in `markup.ts` |
+| Popovers | `packages/ui/src/overlays.ts` (Floating UI) | Settings, speed, quality, mini player size, auto-scroll speed, shortcuts, profile card |
+| Press and hold | `packages/ui/src/hold.ts` | ½× / 2× hold on desktop and phone; releases on pointerup, pointercancel, blur and focus loss |
+| Phone remote | React + Zustand (`apps/remote`) | Bottom tab bar, cards, native `<dialog>` as bottom sheet |
+| External screen | Vanilla + ES5 bootstrap (`apps/screen`) | Large type, high-contrast overlays, TV-safe CSS |
+| Icons | Lucide (`lucide-static`) through `packages/ui/src/icons.ts`; `LucideIcon` for React | No emoji as functional icons |
+
+Interactive states: hover, active, `aria-pressed`/`aria-expanded` (selected), `:focus-visible` outline using
+`--sk-focus`, disabled (opacity), busy (`aria-busy`). Touch targets are at least 44px on the phone remote.
+
+## Brand assets
+
+The final assets are versioned in `assets/brand/` and used as they are (never redrawn). SVG texts are already
+converted to paths, so no font is needed to render them.
+
+| Path | Use |
+| --- | --- |
+| `assets/brand/logo/scrollkit-mark.svg` | Main symbol (transparent). Embedded in the player, launcher and popup; served by the relay as `/scrollkit-mark.svg`. |
+| `assets/brand/logo/scrollkit-horizontal-dark.svg` / `-light.svg` | Logo + name for dark / light backgrounds (the suffix names the background). Player header, popup header, relay `/scrollkit-logo.svg`. |
+| `assets/brand/logo/scrollkit-lockup-*.svg` | Logo + name + tagline. |
+| `assets/brand/logo/mark-*.svg`, `app-icon-*.svg` (+ PNG exports) | Variants: gradient, flat, outline, dark; rounded app icons. |
+| `assets/brand/icons/icon{16,32,48,64,128,256,512,1024}.png` | Exact-size exports. 16/32/48/128 are copied into the extension build by `wxt.config.ts`; small sizes are simplified on purpose. |
+| `assets/brand/icons/favicon.svg`, `favicon.ico` | Favicon of the phone remote and the external screen (`/favicon.svg`, `/favicon.ico`). |
+| `assets/brand/banners/readme-ice.png` (+ `@2x`, monochrome, SVG) | README banner 1600×600 (3200×1200). |
+| `assets/brand/social/github-preview-ice.png` (+ monochrome, SVG) | GitHub social preview 1280×640. |
+| `assets/brand/social/github-avatar.png` | Square avatar 512×512. |
+
+Runtime copies are made at build time, never duplicated in the repository: WXT copies the four extension icons,
+`tools/vite-brand-assets.ts` emits the relay favicons and logos. `tools/verify-artifacts.mjs` checks that shipped
+icons and favicons are byte-identical to `assets/brand`, that icons have their exact pixel size and that no
+marketing artwork ends up in the extension.
+
+## Screenshots
+
+`assets/screenshots/{extension,desktop,mobile,screen}/` are rendered from the real builds by `pnpm screenshots`
+(`tests/screenshots/capture.spec.ts`): the e2e extension in Chromium, the relay in-process, a synthetic x.com with
+fictional accounts, generated clips (`tools/make-demo-media.mjs`, MIT) and generated avatars. Mini-player layouts
+are rendered in a tab at mini-player dimensions, because headless Chromium does not open Document
+Picture-in-Picture (the same stylesheet applies inside the floating window).
+
+Set `SCROLLKIT_SCREENSHOTS=<folder>` to render elsewhere while iterating.

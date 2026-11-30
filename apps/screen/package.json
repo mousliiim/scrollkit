@@ -1,0 +1,23 @@
+{
+  "name": "@scrollkit/screen",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "author": "Mouslim Mourdalov",
+  "license": "AGPL-3.0-only",
+  "description": "ScrollKit external screen (TV, console and desktop browsers)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node build-boot.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@scrollkit/core": "workspace:*",
+    "@scrollkit/protocol": "workspace:*",
+    "@scrollkit/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "vite": "8.4.0"
+  }
+}

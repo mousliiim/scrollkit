@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0b">
+  <title>ScrollKit · Écran</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="stylesheet" href="./src/screen.css">
+  <!-- Universal ES5 runtime: plays on every browser, from TV and console browsers to desktops (built separately). -->
+  <script src="/screen-boot.js" defer></script>
+  <script src="./src/main.ts" type="module"></script>
+</head>
+<body data-page-title="ScrollKit · Écran">
+  <main id="lobby" aria-labelledby="lobby-title">
+    <div class="lobby-card">
+      <div class="lobby-header">
+        <img class="lobby-logo" src="/scrollkit-logo.svg" width="216" height="64" alt="ScrollKit">
+        <select class="language-select" aria-label="Langue"><option value="en">English</option><option value="fr">Français</option></select>
+      </div>
+      <div class="lobby-body">
+        <div class="lobby-text">
+          <h1 id="lobby-title">Connecter cet écran</h1>
+          <p id="lobby-help">Ouvre <strong>Écrans</strong> dans la télécommande sur ton téléphone, puis saisis ce code.</p>
+          <p id="lobby-status" role="status">Chargement du code…</p>
+          <button type="button" id="new-code" hidden>Nouveau code</button>
+        </div>
+        <div class="lobby-pair">
+          <output id="screen-code" aria-label="Code de l’écran"></output>
+          <figure id="lobby-qr" hidden>
+            <div id="lobby-qr-image"></div>
+            <figcaption>Ou scanne ce code avec ton téléphone.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <main id="viewer" aria-label="Lecteur sur écran externe" hidden>
+    <video id="display-video" playsinline muted loop preload="auto"></video>
+    <p id="subtitle" hidden></p>
+    <div class="wait" id="wait" role="status" hidden></div>
+    <div class="overlay">
+      <div class="viewer-mark" aria-hidden="true"><img src="/scrollkit-mark.svg" width="40" height="40" alt=""><span>ScrollKit</span></div>
+      <article id="caption" class="overlay-card" aria-label="Publication X" hidden>
+        <div class="overlay-head">
+          <div class="overlay-avatar" aria-hidden="true"><span id="avatar-letter">X</span><img id="author-avatar" alt="" hidden></div>
+          <div class="overlay-identity"><strong id="author-name"></strong><p class="overlay-meta"><span id="author"></span><time id="caption-time" hidden></time></p></div>
+        </div>
+        <p id="text"></p>
+        <div id="caption-stats" class="overlay-stats" hidden>
+          <span data-caption-stat="likeCount" data-stat="like" title="Likes"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg><b></b></span>
+          <span data-caption-stat="repostCount" data-stat="repost" title="Reposts"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m2 9 3-3 3 3"/><path d="M13 18H7a2 2 0 0 1-2-2V6"/><path d="m22 15-3 3-3-3"/><path d="M11 6h6a2 2 0 0 1 2 2v10"/></svg><b></b></span>
+          <span data-caption-stat="bookmarkCount" data-stat="bookmark" title="Bookmarks"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/></svg><b></b></span>
+        </div>
+      </article>
+      <article id="screen-comment" class="overlay-card" aria-label="Commentaire" hidden>
+        <div class="overlay-head">
+          <div class="overlay-avatar" aria-hidden="true"><span id="comment-letter">X</span><img id="comment-avatar" alt="" hidden></div>
+          <div class="overlay-identity"><strong id="comment-name"></strong><p class="overlay-meta"><span id="comment-handle"></span><time id="comment-time" hidden></time></p></div>
+        </div>
+        <p id="comment-text"></p>
+        <div id="comment-stats" class="overlay-stats" hidden>
+          <span data-comment-stat="likeCount" data-stat="like" title="Likes"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg><b></b></span>
+          <span data-comment-stat="repostCount" data-stat="repost" title="Reposts"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m2 9 3-3 3 3"/><path d="M13 18H7a2 2 0 0 1-2-2V6"/><path d="m22 15-3 3-3-3"/><path d="M11 6h6a2 2 0 0 1 2 2v10"/></svg><b></b></span>
+          <span data-comment-stat="bookmarkCount" data-stat="bookmark" title="Bookmarks"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/></svg><b></b></span>
+        </div>
+      </article>
+      <div class="tools">
+        <button type="button" id="doctor-toggle" class="tool" aria-controls="doctor"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 8L9 4l-3 8H2"/></svg><span>Diagnostic</span></button>
+        <button type="button" id="screen-audio" class="tool" aria-pressed="false"><svg class="tool-icon icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/></svg><svg class="tool-icon icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg><span id="screen-audio-label">Activer le son</span></button>
+        <button type="button" id="fullscreen" class="tool"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>Plein écran</span></button>
+      </div>
+    </div>
+    <section id="doctor" class="doctor" aria-labelledby="doctor-title" hidden>
+      <div class="doctor-head"><h2 id="doctor-title">Diagnostic</h2><button type="button" id="doctor-close">Fermer</button></div>
+      <dl id="doctor-list"></dl>
+    </section>
+  </main>
+</body>
+</html>

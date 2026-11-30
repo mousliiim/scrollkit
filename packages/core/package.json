@@ -1,0 +1,23 @@
+{
+  "name": "@scrollkit/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "author": "Mouslim Mourdalov",
+  "license": "AGPL-3.0-only",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./media": "./src/media/index.ts",
+    "./screen-clock": "./src/screen-clock.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@scrollkit/protocol": "workspace:*",
+    "@scrollkit/storage": "workspace:*",
+    "@scrollkit/platform-sdk": "workspace:*"
+  },
+  "devDependencies": {}
+}

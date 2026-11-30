@@ -1,0 +1,22 @@
+{
+  "name": "@scrollkit/protocol",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "author": "Mouslim Mourdalov",
+  "license": "AGPL-3.0-only",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./probes": "./src/probes.ts",
+    "./media-ticket": "./src/media-ticket.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@scrollkit/platform-sdk": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {}
+}

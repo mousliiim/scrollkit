@@ -1,0 +1,30 @@
+{
+  "name": "@scrollkit/relay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "author": "Mouslim Mourdalov",
+  "license": "AGPL-3.0-only",
+  "description": "ScrollKit local relay: pairing, sessions and synchronization for the phone remote and external screen",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/server.ts"
+  },
+  "scripts": {
+    "dev": "node build.mjs --watch",
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@scrollkit/adapter-x": "workspace:*",
+    "@scrollkit/core": "workspace:*",
+    "@scrollkit/i18n": "workspace:*",
+    "@scrollkit/platform-sdk": "workspace:*",
+    "@scrollkit/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

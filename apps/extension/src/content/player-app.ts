@@ -1,0 +1,677 @@
+// biome-ignore-all lint/correctness/noComponentHookFactories: shortcut handlers are keyed by KeyboardEvent.key names (ArrowUp, Escape…), not React components.
+/**
+ * The player application of an x.com tab: wires the media deck, the conversation, the window
+ * controller, keyboard shortcuts, theme and the phone remote around the Shadow DOM view.
+ */
+
+import {
+  createReplySource,
+  type Feed,
+  type FeedSession,
+  isXRequestError,
+  type PostActions,
+  postURL,
+  X_PLATFORM_ID,
+  type XClient,
+  xCaptions,
+  xDescriptor,
+  xMediaDescriptor,
+} from '@scrollkit/adapter-x';
+import {
+  createConversation,
+  createMediaDeck,
+  createPlayerWindow,
+  handlePlayerKeys,
+  type ShortcutCommands,
+} from '@scrollkit/core';
+import type { Language } from '@scrollkit/i18n';
+import { refreshLanguage } from '@scrollkit/i18n/dom';
+import {
+  CHANNELS,
+  type Clip,
+  type DiscoveryCommand,
+  isDiscoveryCommand,
+  type PlayerTabState,
+  type PostActionCommand,
+  type PostError,
+  type PostResult,
+  REMOTE_HISTORY_LIMIT,
+  type RemoteCommand,
+  type Seed,
+  WINDOW_STATES,
+} from '@scrollkit/protocol';
+import { readSetting, saveSetting } from '@scrollkit/storage';
+import { browser } from 'wxt/browser';
+import { createPlayerView, type PlayerView } from '../player-view/player';
+import { REPLIES_SPEEDS } from '../player-view/template';
+import { saveLanguage } from './language';
+import { mountLaunchers, postSeed } from './launcher';
+import { createRemoteRelay } from './remote-relay';
+
+const THEMES = new Set(['system', 'light', 'dark']);
+/** A momentary speed requested by a phone expires unless the phone keeps holding. */
+const PREVIEW_LEASE_MS = 3500;
+const MAX_POST_RESULTS = 8;
+
+export interface PlayerServices {
+  client: XClient;
+  feed: Feed;
+  postActions: PostActions;
+}
+
+export interface PlayerApp {
+  refresh(): void;
+  redrawActions(id: string): void;
+  language(locale: Language): void;
+  feedStatus(status: { loading: boolean }): void;
+  state(): PlayerTabState;
+  open(): void;
+  /** Opens the player and moves it to the mini player when the browser allows it without a page gesture. */
+  mini(): void;
+  startRemote(): void;
+}
+
+const present = (type: 'state' | 'enter' | 'leave', restore?: string) =>
+  browser.runtime
+    .sendMessage({
+      channel: CHANNELS.window,
+      type,
+      ...(restore && (WINDOW_STATES as readonly string[]).includes(restore) && { restore }),
+    })
+    .then((result: unknown) => (result && typeof result === 'object' ? result : undefined));
+
+export function mountPlayer({ client, feed, postActions }: PlayerServices): PlayerApp {
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  let theme = readSetting('theme', 'dark');
+  if (!THEMES.has(theme)) theme = 'system';
+  let session: FeedSession | undefined;
+  let launcher: HTMLButtonElement | undefined;
+  let usedLauncher: HTMLElement | undefined;
+  let previewLease: { owner: Window; id: number } | undefined;
+  const postResults = new Map<string, PostResult>();
+  let open = false;
+  let screenConnected = false;
+  let screenAudio = false;
+  let remoteLink: 'off' | 'online' | 'offline' = 'off';
+  /** Videos played in this session, most recent first (bounded). */
+  let watched: { clip: Clip; at: number }[] = [];
+  let historyOpen = false;
+  const HISTORY_LIMIT = 60;
+
+  function renderHistory(): void {
+    const current = deck.clip()?.key;
+    view.history(
+      watched.map(({ clip, at }) => ({
+        key: clip.key,
+        available: deck.find(clip.key) >= 0,
+        current: clip.key === current,
+        name: clip.name ?? '',
+        handle: clip.user,
+        text: clip.text ?? '',
+        poster: clip.poster,
+        at,
+        stats: { ...clip.stats, ...postActions.read(clip.postId)?.stats },
+      })),
+    );
+  }
+
+  function remember(clip: Clip): void {
+    watched = [{ clip, at: Date.now() }, ...watched.filter(item => item.clip.key !== clip.key)].slice(0, HISTORY_LIMIT);
+    if (historyOpen) renderHistory();
+  }
+
+  function toggleHistory(force = !historyOpen): void {
+    historyOpen = force;
+    if (historyOpen) {
+      conversation.setOpen(false);
+      renderHistory();
+    }
+    view.toggleHistory(historyOpen, true);
+  }
+
+  function playFromHistory(key: string): void {
+    const target = deck.find(key);
+    if (target >= 0) deck.step(target - deck.index());
+  }
+
+  const view: PlayerView = createPlayerView({
+    play: () => deck.togglePlay(),
+    volume: () => deck.toggleMute(),
+    setVolume: value => deck.setVolume(value),
+    seek: time => deck.seek(time),
+    scrub: time => deck.scrub(time),
+    scroll: () => deck.onScroll(),
+    up: () => deck.step(-1),
+    down: () => deck.step(1),
+    quality: value => deck.setQuality(value),
+    download: () => void deck.download(),
+    speed: value => deck.setRate(Number(value)),
+    speedPreview: value => deck.previewRate(value),
+    'loop-start': () => deck.loop('start'),
+    'loop-end': () => deck.loop('end'),
+    'loop-clear': () => deck.loop('clear'),
+    theme: setTheme,
+    language: value => void saveLanguage(value),
+    float: () => void windowController.toggle(),
+    fullscreen: () => void windowController.fullscreen(),
+    'fullscreen-comments': () => conversation.toggleFullscreenComments(),
+    'fullscreen-comments-pause': () => conversation.toggleFullscreenCommentsPause(),
+    resize: name => windowController.resize(name),
+    fit: value => windowController.fit(value),
+    framing: () => windowController.toggleFit(),
+    'auto-next': () => deck.toggleAutoNext(),
+    captions: () => deck.toggleCaptions(),
+    split: (value, commit) => windowController.split(value, commit),
+    replies: () => {
+      historyOpen = false;
+      conversation.chooseOpen(!conversation.isOpen());
+    },
+    'hide-replies': () => conversation.chooseOpen(false),
+    history: () => toggleHistory(),
+    'history-item': key => playFromHistory(key),
+    more: () => void conversation.more(),
+    auto: () => conversation.toggleAuto(),
+    'replies-speed': value => setRepliesSpeed(value),
+    like: () => void togglePost('like'),
+    repost: () => void togglePost('repost'),
+    bookmark: () => void togglePost('bookmark'),
+    share: () => void sharePost(),
+    retry: () => void feed.replenish(deck.index(), true),
+    close,
+  });
+
+  const deck = createMediaDeck(
+    view,
+    {
+      onSlide(clip) {
+        remember(clip);
+        remote.sync();
+        routeDisplay(screenConnected, screenAudio);
+        feed.mark(clip);
+        redrawActions(clip.postId);
+        conversation.setClip(clip.postId);
+        void feed.replenish(deck.index());
+      },
+      onPlayback: () => {
+        // Play, pause or seek on the video shown: the comments follow that clip, whatever happened before.
+        conversation.setClip(deck.clip()?.postId);
+        conversation.syncScroll();
+      },
+      onEnd: () => void feed.replenish(deck.index(), true),
+      onSync: () => remote.sync(),
+    },
+    xCaptions,
+  );
+  const conversation = createConversation({
+    replies: createReplySource(client),
+    view,
+    onPostStats: (id, stats) => postActions.merge(id, stats),
+    currentVideo: deck.video,
+    align: () => deck.jump(),
+  });
+  const windowController = createPlayerWindow({
+    view,
+    deck,
+    handleKeys,
+    isOpen: () => open,
+    onMove: () => {
+      conversation.syncScroll();
+      remote.rebind();
+    },
+    onFullscreen: active => conversation.setFullscreen(active),
+    present,
+  });
+
+  const remoteActions: Record<Exclude<RemoteCommand, object>, () => void> = {
+    previous: () => deck.step(-1),
+    next: () => deck.step(1),
+    'toggle-play': () => deck.togglePlay(),
+    'toggle-mute': () => deck.toggleMute(),
+    rewind: () => deck.scrub(-5),
+    forward: () => deck.scrub(5),
+    slower: () => deck.setRate(deck.rate() - 0.1),
+    faster: () => deck.setRate(deck.rate() + 0.1),
+    'reset-speed': () => deck.setRate(1),
+    replies: () => conversation.chooseOpen(!conversation.isOpen(), false),
+    'replies-auto': () => conversation.toggleAuto(),
+    'replies-up': () => conversation.step(-1),
+    'replies-down': () => conversation.step(1),
+    fullscreen: () => void windowController.remoteFullscreen(),
+    'fullscreen-comments': () => conversation.toggleFullscreenComments(),
+    'fullscreen-comments-pause': () => conversation.toggleFullscreenCommentsPause(),
+    fit: () => windowController.fit('contain'),
+    fill: () => windowController.fit('fill'),
+    'auto-next': () => deck.toggleAutoNext(),
+    captions: () => deck.toggleCaptions(),
+    'phone-replies-more': () => void conversation.phoneMore(),
+  };
+
+  function clearPreviewLease(): void {
+    if (previewLease) previewLease.owner.clearTimeout(previewLease.id);
+    previewLease = undefined;
+  }
+
+  function previewFromPhone(rate: number | null): void {
+    clearPreviewLease();
+    deck.previewRate(rate ?? undefined);
+    const owner = view.host.ownerDocument.defaultView;
+    if (rate === null || !owner) return;
+    previewLease = { owner, id: owner.setTimeout(() => previewFromPhone(null), PREVIEW_LEASE_MS) };
+  }
+
+  /** Media descriptor of a clip for the external screens (the relay applies the platform's delivery policy). */
+  function descriptorOf(item: Clip | undefined, duration?: number) {
+    return item ? xMediaDescriptor({ ...item, ...(duration && Number.isFinite(duration) && { duration }) }) : undefined;
+  }
+
+  function routeDisplay(connected: boolean, audio: boolean): void {
+    screenConnected = connected;
+    screenAudio = audio;
+    conversation.setScreen(connected);
+    deck.screenAudio(audio && Boolean(deck.clip() && !deck.clip()?.screenRestricted));
+    view.remote({ link: remoteLink, screen: connected });
+  }
+
+  function remoteState() {
+    const video = deck.video();
+    const clip = deck.clip();
+    const engagement = postActions.read(clip?.postId);
+    const captions = deck.captions();
+    const descriptor =
+      screenConnected && clip && video && !clip.screenRestricted ? descriptorOf(clip, video.duration) : undefined;
+    const upcoming = descriptor
+      ? (
+          [
+            ['next', deck.neighbor(1)],
+            ['previous', deck.neighbor(-1)],
+          ] as const
+        ).flatMap(([role, item]) => {
+          const next = item && !item.screenRestricted ? descriptorOf(item) : undefined;
+          return next ? [{ role, descriptor: next }] : [];
+        })
+      : [];
+    const media =
+      descriptor && clip && video
+        ? {
+            descriptor,
+            upcoming,
+            key: descriptor.key,
+            jump: deck.seekVersion(),
+            time: video.currentTime,
+            duration: video.duration,
+            fit: view.host.dataset.fit,
+            text: clip.text,
+            author: clip.user,
+            name: clip.name,
+            avatar: clip.avatar,
+            date: clip.date,
+            likeCount: engagement?.stats.likeCount ?? clip.stats?.likeCount,
+            repostCount: engagement?.stats.repostCount ?? clip.stats?.repostCount,
+            bookmarkCount: engagement?.stats.bookmarkCount ?? clip.stats?.bookmarkCount,
+            stalled: video.readyState < 3 || video.seeking,
+            subtitle: captions.cue,
+            loop: video.loop,
+            screenComment: conversation.fullscreenReply(),
+          }
+        : screenConnected && video
+          ? { unavailable: true }
+          : null;
+    return {
+      ready: open,
+      playable: Boolean(video),
+      paused: video?.paused,
+      muted: deck.isMuted(),
+      volume: video?.volume,
+      rate: video?.playbackRate ?? deck.rate(),
+      rateTarget: deck.rate(),
+      replies: conversation.isOpen(),
+      autoReplies: conversation.isAuto(),
+      discovery: discoveryStatus(),
+      fit: view.host.dataset.fit,
+      fullscreen: windowController.fullscreenActive(),
+      fullscreenFailed: windowController.fullscreenFailed(),
+      fullscreenComments: conversation.fullscreenComments(),
+      fullscreenCommentSize: conversation.fullscreenCommentSize(),
+      fullscreenCommentTransparency: conversation.fullscreenCommentTransparency(),
+      fullscreenCommentSpeed: conversation.fullscreenCommentSpeed(),
+      fullscreenCommentsPaused: conversation.fullscreenCommentsPaused(),
+      autoNext: deck.autoNext(),
+      captions: captions.enabled,
+      captionsAvailable: captions.available,
+      comments: conversation.phoneComments(),
+      post:
+        engagement && clip
+          ? {
+              id: clip.postId,
+              author: clip.user,
+              name: clip.name,
+              text: clip.text,
+              poster: clip.poster,
+              avatar: clip.avatar,
+              date: clip.date,
+              replyCount: clip.replyCount ?? engagement.stats.replyCount,
+              ...engagement.stats,
+              pending: [...engagement.pending],
+            }
+          : null,
+      platform: { id: xDescriptor.id, name: xDescriptor.name, capabilities: xDescriptor.capabilities },
+      postResults: [...postResults.values()],
+      history: watched.slice(0, REMOTE_HISTORY_LIMIT).map(({ clip, at }) => {
+        const stats = { ...clip.stats, ...postActions.read(clip.postId)?.stats };
+        return {
+          key: clip.key,
+          author: clip.user,
+          name: clip.name ?? '',
+          text: (clip.text ?? '').slice(0, 160),
+          poster: clip.poster,
+          at,
+          current: clip.key === deck.clip()?.key,
+          available: deck.find(clip.key) >= 0,
+          like: stats.like === true,
+          repost: stats.repost === true,
+          bookmark: stats.bookmark === true,
+        };
+      }),
+      media,
+    };
+  }
+
+  function executeRemote(command: RemoteCommand): void {
+    if (!open) return;
+    view.activity();
+    if (typeof command === 'string') {
+      remoteActions[command]();
+      return;
+    }
+    switch (command.command) {
+      case 'speed':
+        clearPreviewLease();
+        deck.setRate(command.rate);
+        break;
+      case 'speed-preview':
+        previewFromPhone(command.rate);
+        break;
+      case 'volume':
+        deck.setVolume(command.volume);
+        break;
+      case 'comment-size':
+        conversation.setFullscreenCommentSize(command.value);
+        break;
+      case 'comment-transparency':
+        conversation.setFullscreenCommentTransparency(command.value);
+        break;
+      case 'comment-speed':
+        conversation.setFullscreenCommentSpeed(command.value);
+        break;
+      case 'phone-replies':
+        conversation.setPhoneOpen(command.open);
+        break;
+      case 'post-action':
+        void applyPhonePostAction(command);
+        break;
+      case 'history-play':
+        playFromHistory(command.key);
+        break;
+      default:
+        if (isDiscoveryCommand(command)) start(null, undefined, command);
+    }
+  }
+
+  const remote = createRemoteRelay(view.host, remoteState, executeRemote, routeDisplay, link => {
+    remoteLink = link;
+    view.remote({ link, screen: screenConnected });
+  });
+  document.body.append(view.host);
+  launcher = mountLaunchers(feed, (seed, source) => start(seed, source));
+  applyTheme();
+  setRepliesSpeed(readSetting('replies-speed', '1'), false);
+  system.addEventListener('change', applyTheme);
+
+  const commands: ShortcutCommands = {
+    ArrowUp: () => deck.step(-1),
+    ArrowDown: () => deck.step(1),
+    ArrowLeft: event => (event.shiftKey ? deck.setRate(deck.rate() - 0.25) : deck.scrub(-5)),
+    ArrowRight: event => (event.shiftKey ? deck.setRate(deck.rate() + 0.25) : deck.scrub(5)),
+    j: () => deck.step(1),
+    k: () => deck.step(-1),
+    '0': () => deck.setRate(1),
+    ' ': () => deck.togglePlay(),
+    m: () => deck.toggleMute(),
+    f: () => void windowController.fullscreen(),
+    p: () => void windowController.toggle(),
+    z: () => windowController.resizeNext(),
+    v: () => windowController.toggleFit(),
+    r: () => {
+      historyOpen = false;
+      conversation.chooseOpen(!conversation.isOpen(), false);
+    },
+    h: () => toggleHistory(),
+    a: () => conversation.toggleAuto(),
+    t: () => setTheme(effectiveTheme() === 'light' ? 'dark' : 'light'),
+    '?': () => view.help(),
+    Escape: () => {
+      if (windowController.presenting()) void windowController.remoteFullscreen(false);
+      else if (conversation.isOpen()) conversation.chooseOpen(false);
+      else if (historyOpen) toggleHistory(false);
+      else if (windowController.active()) windowController.closeMini();
+      else close();
+    },
+  };
+  window.addEventListener('keydown', handleKeys, true);
+  // X keeps playing its own videos underneath; pause them while the in-tab player is open.
+  document.addEventListener(
+    'play',
+    event => {
+      if (
+        open &&
+        !windowController.active() &&
+        event.target instanceof HTMLMediaElement &&
+        !event.composedPath().includes(view.host)
+      ) {
+        event.target.pause();
+      }
+    },
+    true,
+  );
+
+  function effectiveTheme(): 'light' | 'dark' {
+    return theme === 'system' ? (system.matches ? 'dark' : 'light') : theme === 'light' ? 'light' : 'dark';
+  }
+
+  function applyTheme(): void {
+    view.appearance(theme, effectiveTheme());
+  }
+
+  function setRepliesSpeed(value: string, save = true): void {
+    const speed = (REPLIES_SPEEDS as readonly string[]).includes(value) ? value : '1';
+    if (save) saveSetting('replies-speed', speed);
+    view.repliesSpeed(Number(speed));
+  }
+
+  function setTheme(value: string): void {
+    if (!THEMES.has(value)) return;
+    theme = value;
+    saveSetting('theme', theme);
+    applyTheme();
+  }
+
+  function handleKeys(event: KeyboardEvent): void {
+    if (open) handlePlayerKeys(event, { view, commands, floating: windowController.active() });
+  }
+
+  function redrawActions(id: string): void {
+    if (open && deck.clip()?.postId === id) view.engagement(postActions.read(id));
+    if (historyOpen && watched.some(({ clip }) => clip.postId === id)) renderHistory();
+  }
+
+  async function togglePost(kind: 'like' | 'repost' | 'bookmark'): Promise<void> {
+    const id = deck.clip()?.postId;
+    if (!id) return;
+    try {
+      await postActions.toggle(id, kind);
+    } catch (error) {
+      if (open && deck.clip()?.postId === id) {
+        view.message(
+          isXRequestError(error) && error.code === 'session'
+            ? 'Sign in to X to use post actions.'
+            : isXRequestError(error) && error.code === 'limited'
+              ? error.message
+              : 'X couldn’t confirm this action. Open the post to try there.',
+        );
+      }
+    }
+  }
+
+  async function applyPhonePostAction({ id, postId, kind, enabled }: PostActionCommand): Promise<void> {
+    let error: PostError | '' = '';
+    if (deck.clip()?.postId !== postId) error = 'changed';
+    else {
+      try {
+        const result = await postActions.toggle(postId, kind, enabled);
+        if (result === undefined) error = 'busy';
+      } catch (failure) {
+        error = isXRequestError(failure) && failure.code === 'session' ? 'session' : 'failed';
+      }
+    }
+    postResults.set(id, { id, postId, kind, ok: !error, error });
+    if (postResults.size > MAX_POST_RESULTS) {
+      const oldest = postResults.keys().next();
+      if (!oldest.done) postResults.delete(oldest.value);
+    }
+  }
+
+  async function sharePost(): Promise<void> {
+    const id = deck.clip()?.postId;
+    if (!id) return;
+    try {
+      await navigator.clipboard.writeText(postURL(id));
+      view.message('Post link copied.');
+    } catch {
+      window.open(postURL(id), '_blank', 'noopener');
+    }
+  }
+
+  function refresh(): void {
+    if (!open || !session) return;
+    deck.update(session.clips);
+    void feed.replenish(deck.index());
+  }
+
+  function discoveryStatus() {
+    const discovery = session?.discovery;
+    if (!session || !discovery) return null;
+    const phase = session.clips.length
+      ? 'ready'
+      : session.loading || session.scannedAt < 0
+        ? 'loading'
+        : session.failed
+          ? 'error'
+          : 'empty';
+    return { ...discovery, phase };
+  }
+
+  function start(seed: Seed | null, source?: HTMLElement, discovery?: DiscoveryCommand): void {
+    if (open && !seed && !discovery) {
+      if (windowController.active()) windowController.focus();
+      else view.focus();
+      return;
+    }
+    clearPreviewLease();
+    view.dismissMenu();
+    conversation.reset();
+    if (!discovery) usedLauncher = source ?? launcher;
+    session = feed.start(seed, discovery);
+    open = true;
+    view.host.hidden = false;
+    deck.reset();
+    view.empty(
+      discovery?.command === 'search'
+        ? 'Searching X for “{topic}”…'
+        : session.awaitingSeed
+          ? 'Loading the selected video…'
+          : 'Looking for unseen videos…',
+      '',
+      { topic: discovery?.command === 'search' ? discovery.topic : undefined },
+    );
+    view.message('');
+    for (const video of document.querySelectorAll('video')) video.pause();
+    refresh();
+    void feed.prime();
+    remote.start();
+    if (discovery) return;
+    if (windowController.active()) windowController.focus();
+    else view.focus();
+  }
+
+  function close(): void {
+    if (!open) return;
+    open = false;
+    conversation.setFullscreen(false);
+    view.full(false);
+    if (windowController.presenting()) void windowController.remoteFullscreen(false);
+    remote.stop();
+    clearPreviewLease();
+    view.dismissMenu();
+    conversation.reset();
+    conversation.setPhoneOpen(false);
+    historyOpen = false;
+    view.toggleHistory(false);
+    feed.stop();
+    view.host.hidden = true;
+    deck.reset();
+    if (view.shadow.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (windowController.active()) windowController.closeMini();
+    usedLauncher?.focus({ preventScroll: true });
+  }
+
+  return {
+    refresh,
+    redrawActions,
+    language(locale) {
+      view.language(locale);
+      for (const button of document.querySelectorAll('#scrollkit-launcher, .scrollkit-on-video')) refreshLanguage(button);
+    },
+    feedStatus({ loading }) {
+      if (!open || deck.clip()) return;
+      const discovery = session?.discovery;
+      if (discovery?.command === 'search') {
+        const message = loading
+          ? 'Searching X for “{topic}”…'
+          : session?.failed
+            ? 'X couldn’t load this search. Try again in a moment.'
+            : 'No new videos for “{topic}”.';
+        view.empty(message, loading ? '' : 'Retry', { topic: discovery.topic });
+      } else if (session?.awaitingSeed) {
+        view.empty(loading ? 'Loading the selected video…' : 'Couldn’t load the selected video.', loading ? '' : 'Retry');
+      } else {
+        view.empty(loading ? 'Looking for unseen videos…' : 'You’re caught up for now.', loading ? '' : 'Find more');
+      }
+    },
+    state: () => ({
+      site: true,
+      platform: X_PLATFORM_ID,
+      open,
+      floating: windowController.active(),
+      theme: effectiveTheme(),
+      post: Boolean(postSeed(feed)),
+    }),
+    open: () => start(postSeed(feed), launcher),
+    mini() {
+      if (!open) start(postSeed(feed), launcher);
+      if (windowController.active()) {
+        windowController.focus();
+        return;
+      }
+      // Document Picture-in-Picture needs a gesture in this page; a click in the popup does not count.
+      if (navigator.userActivation?.isActive) {
+        void windowController.toggle();
+        return;
+      }
+      view.message('Press P or select Mini player to detach the video.');
+      requestAnimationFrame(() => view.float.focus());
+    },
+    startRemote() {
+      if (open) remote.start();
+    },
+  };
+}

@@ -1,0 +1,151 @@
+/*
+ * ScrollKit design tokens — the single source of the visual identity of every surface
+ * (extension popup, in-page player and mini player, phone remote, external screen).
+ *
+ * Derived from the brand palette: matte black, graphite, off-white and
+ * neutral greys, thin borders, compact proportions. The ice blue #85B7D1 is reserved for marketing artwork
+ * and never used in the interface. Status and social colors stay semantic.
+ *
+ * Scope: `:root` for extension and relay pages, `:host` for the player Shadow DOM on x.com, so nothing leaks
+ * into the host page. Light theme: `data-theme="light"` on the root or the shadow host. "System" is resolved
+ * by each surface (it sets data-theme from prefers-color-scheme).
+ */
+:root,
+:host {
+  color-scheme: dark;
+
+  /* Typography: Inter when the system has it, otherwise the platform UI font. No web font is shipped. */
+  --sk-font: Inter, "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --sk-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --sk-text-xs: 11px;
+  --sk-text-sm: 12px;
+  --sk-text-md: 13px;
+  --sk-text-base: 14px;
+  --sk-text-lg: 16px;
+  --sk-text-xl: 20px;
+  --sk-weight-regular: 450;
+  --sk-weight-medium: 560;
+  --sk-weight-strong: 650;
+  --sk-tracking-tight: -0.011em;
+
+  /* Palette, dark (default) */
+  --sk-background: #0b0b0b;
+  --sk-surface: #131313;
+  --sk-surface-elevated: #181818;
+  --sk-control: #1d1d1d;
+  --sk-control-hover: #252525;
+  --sk-control-active: #2c2c2c;
+  --sk-border: #2d2d2d;
+  --sk-border-subtle: #212121;
+  --sk-border-strong: #3e3e3e;
+  --sk-text: #ededeb;
+  --sk-text-secondary: #a5a5a5;
+  --sk-text-muted: #909090;
+  --sk-action: #ededeb;
+  --sk-action-hover: #ffffff;
+  --sk-action-text: #111111;
+  --sk-selected: #262626;
+  --sk-focus: #ededeb;
+  --sk-scrim: rgba(0, 0, 0, 0.56);
+  --sk-shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --sk-shadow-raised: 0 4px 14px rgba(0, 0, 0, 0.28);
+
+  /* Semantic */
+  --sk-success: #b5d6aa;
+  --sk-danger: #f2a6a6;
+  --sk-warning: #e6cb8f;
+  --sk-like: #f4b9ce;
+  --sk-repost: #bde0c0;
+  --sk-bookmark: #d5c4fa;
+  --sk-speed-slow: #baa8ed;
+  --sk-speed-fast: #f1ac71;
+
+  /* Video surfaces stay dark in every theme */
+  --sk-video: #050505;
+  --sk-video-bar: #0f0f0f;
+  --sk-video-border: #262626;
+  --sk-video-text: #f3f3f3;
+  --sk-video-muted: #b4b4b4;
+  --sk-video-track: #4d4d4d;
+  --sk-video-control-hover: #262626;
+  --sk-overlay-card: rgba(19, 19, 19, var(--sk-overlay-opacity, 0.86));
+  --sk-overlay-border: rgba(255, 255, 255, 0.12);
+
+  /* Geometry */
+  --sk-radius-xs: 4px;
+  --sk-radius-sm: 6px;
+  --sk-radius-md: 10px;
+  --sk-radius-lg: 14px;
+  --sk-radius-xl: 18px;
+  --sk-radius-pill: 999px;
+  --sk-space-1: 4px;
+  --sk-space-2: 8px;
+  --sk-space-3: 12px;
+  --sk-space-4: 16px;
+  --sk-space-5: 20px;
+  --sk-space-6: 24px;
+  --sk-space-8: 32px;
+  --sk-control-sm: 30px;
+  --sk-control-md: 36px;
+  --sk-control-lg: 44px;
+  --sk-touch: 44px;
+
+  /* Motion */
+  --sk-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --sk-duration-fast: 120ms;
+  --sk-duration: 160ms;
+  --sk-duration-slow: 260ms;
+
+  /* Breakpoints (documentation: CSS custom properties cannot be used in media queries)
+   * compact ≤ 360px · narrow ≤ 520px · medium ≤ 820px · wide ≥ 1280px */
+
+  /* Layers inside a surface */
+  --sk-z-overlay: 1;
+  --sk-z-controls: 2;
+  --sk-z-popover: 4;
+  --sk-z-toast: 5;
+}
+
+:root[data-theme="light"],
+:host([data-theme="light"]) {
+  color-scheme: light;
+  /* Flat tiers that read at a glance: grey page, white cards, controls one step darker, crisp borders. */
+  --sk-background: #eff0f2;
+  --sk-surface: #ffffff;
+  --sk-surface-elevated: #f7f7f8;
+  --sk-control: #f0f1f3;
+  --sk-control-hover: #e6e7ea;
+  --sk-control-active: #dbdde1;
+  --sk-border: #d9dbdf;
+  --sk-border-subtle: #e4e5e8;
+  --sk-border-strong: #bfc2c8;
+  --sk-text: #111214;
+  --sk-text-secondary: #474a50;
+  --sk-text-muted: #63666c;
+  --sk-action: #111214;
+  --sk-action-hover: #000000;
+  --sk-action-text: #ffffff;
+  --sk-selected: #e8e9ec;
+  --sk-focus: #111214;
+  --sk-scrim: rgba(17, 18, 20, 0.32);
+  --sk-shadow-popover: 0 12px 32px rgba(17, 18, 20, 0.12), 0 0 0 1px rgba(17, 18, 20, 0.04);
+  --sk-shadow-raised: 0 1px 2px rgba(17, 18, 20, 0.06);
+  --sk-success: #32643c;
+  --sk-danger: #a12b2b;
+  --sk-warning: #7a5a16;
+  --sk-like: #a3214f;
+  --sk-repost: #2d6b35;
+  --sk-bookmark: #5b3fa8;
+  --sk-speed-slow: #6a50b3;
+  --sk-speed-fast: #985023;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  :host {
+    --sk-duration-fast: 0ms;
+    --sk-duration: 0ms;
+    --sk-duration-slow: 0ms;
+  }
+}

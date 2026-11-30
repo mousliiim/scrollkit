@@ -1,0 +1,59 @@
+Install ScrollKit in Chrome
+===========================
+
+  1. Extract everything from ScrollKit.zip into a folder named ScrollKit.
+  2. Open chrome://extensions and turn on "Developer mode" (top right).
+  3. Click "Load unpacked" and select the ScrollKit folder containing manifest.json.
+  4. Open or reload x.com. Click ScrollKit in the top-right corner of the page or on a video.
+     You can also open ScrollKit from Chrome's Extensions menu (the puzzle icon).
+
+GUIDED SETUP ON WINDOWS
+  Open "Install ScrollKit (Windows).cmd" for a guide with the installed folder's path
+  and a phone remote shortcut in the Start menu.
+
+PHONE REMOTE
+  Open "Start ScrollKit Remote" for your operating system in the extracted folder,
+  then choose "Mobile remote" in the ScrollKit popup. On macOS, right-click the
+  launcher and choose Open the first time.
+
+TV, CONSOLE OR ANOTHER SCREEN (nothing to install on it)
+  With the remote running, open the screen address shown in the popup (External screen),
+  for example http://192.168.1.20:4781/screen, then enter the code it shows in the popup
+  or on the phone (Screens).
+
+SOURCE AND LICENSE
+  Copyright (c) 2026 Mouslim Mourdalov.
+  GNU AGPL-3.0-only (LICENSE). The corresponding source is in remote/public/source.zip.
+  When the relay is running, open /source.zip at its address to download the same archive.
+  Build instructions and screen compatibility are in docs/DEVELOPMENT.md and docs/RECEIVERS.md inside it.
+
+
+Installer ScrollKit dans Chrome
+===============================
+
+  1. Extrais tout le contenu de ScrollKit.zip dans un dossier nommé ScrollKit.
+  2. Ouvre chrome://extensions et active le « Mode développeur » (en haut à droite).
+  3. Clique sur « Charger l'extension non empaquetée » et sélectionne le dossier
+     ScrollKit qui contient manifest.json.
+  4. Ouvre ou actualise x.com. Clique sur ScrollKit en haut à droite de la page ou sur une vidéo.
+     Tu peux aussi l'ouvrir depuis le menu Extensions de Chrome (l'icône de puzzle).
+
+INSTALLATION GUIDÉE SOUS WINDOWS
+  Ouvre « Install ScrollKit (Windows).cmd » pour afficher le guide avec le chemin
+  du dossier installé et ajouter un raccourci vers la télécommande au menu Démarrer.
+
+TÉLÉCOMMANDE SUR TÉLÉPHONE
+  Ouvre « Start ScrollKit Remote » pour ton système dans le dossier extrait, puis
+  choisis « Télécommande mobile » dans le popup ScrollKit. Sur macOS, fais un clic
+  droit sur le lanceur et choisis Ouvrir la première fois.
+
+TV, CONSOLE OU AUTRE ÉCRAN (rien à installer dessus)
+  Télécommande lancée, ouvre l'adresse d'écran affichée dans le popup (Écran externe),
+  par exemple http://192.168.1.20:4781/screen, puis saisis le code affiché dans le popup
+  ou sur le téléphone (Écrans).
+
+CODE SOURCE ET LICENCE
+  Copyright (c) 2026 Mouslim Mourdalov.
+  GNU AGPL-3.0-only (LICENSE). Le code source correspondant se trouve dans remote/public/source.zip.
+  Lorsque le relais tourne, ajoute /source.zip à son adresse pour télécharger la même archive.
+  Consulte docs/DEVELOPMENT.md et docs/RECEIVERS.md dans cette archive pour la compilation et la compatibilité.

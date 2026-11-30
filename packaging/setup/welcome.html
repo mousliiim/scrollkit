@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ScrollKit · Chrome setup</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="welcome.css">
+  <script src="welcome.js" defer></script>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <img src="scrollkit-logo.svg" alt="ScrollKit" width="152" height="40">
+    <fieldset class="languages" aria-label="Guide language" data-label="language">
+      <button type="button" data-language="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
+      <button type="button" data-language="fr" lang="fr" aria-label="Français" aria-pressed="false">FR</button>
+    </fieldset>
+  </header>
+
+  <h1 data-text="title">Add ScrollKit to Chrome</h1>
+  <p class="lead" data-text="lead">Set up ScrollKit in Chrome, then open the player on X.</p>
+
+  <nav aria-label="Setup steps" data-label="steps">
+    <ol class="steps">
+      <li><button type="button" data-go="0" aria-current="step"><span class="number">1</span><span data-text="tabAddress">Open Extensions</span></button></li>
+      <li><button type="button" data-go="1"><span class="number">2</span><span data-text="tabMode">Developer mode</span></button></li>
+      <li><button type="button" data-go="2"><span class="number">3</span><span data-text="tabFolder">Select the folder</span></button></li>
+      <li><button type="button" data-go="3"><span class="number">4</span><span data-text="tabUse">Open ScrollKit</span></button></li>
+    </ol>
+  </nav>
+
+  <div class="guide">
+    <section class="step" data-step aria-labelledby="address-heading">
+      <div class="instructions">
+        <h2 id="address-heading" tabindex="-1" data-text="address">Open the Extensions page</h2>
+        <p data-text="addressHelp">Copy this address. Open a new tab with Ctrl+T, paste the address and press Enter. Keep this guide open in its own tab.</p>
+        <div class="copy">
+          <input id="address" value="chrome://extensions" readonly spellcheck="false" aria-label="Chrome Extensions address" data-label="addressLabel">
+          <button type="button" class="primary" data-copy="address" data-text="copyAddress">Copy address</button>
+        </div>
+      </div>
+      <div class="visual browser" aria-hidden="true">
+        <div class="window-top"><span>Chrome</span><span class="window-dots">● ● ●</span></div>
+        <div class="address-bar highlight"><span class="magnifier"></span><code>chrome://extensions</code><kbd data-text="enter">Enter</kbd></div>
+        <div class="browser-body">
+          <div class="callout"><span class="arrow" aria-hidden="true">↑</span><span data-text="addressHint">Paste into the new tab’s address bar</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="step" data-step aria-labelledby="mode-heading" hidden>
+      <div class="instructions">
+        <h2 id="mode-heading" tabindex="-1" data-text="mode">Turn on Developer mode</h2>
+        <p data-text="modeHelp">Turn on “Developer mode” at the top right. Then return to this guide and click “Next” to get the folder path.</p>
+      </div>
+      <figure class="visual chrome-capture">
+        <div class="window-top"><code>chrome://extensions</code><span class="window-dots" aria-hidden="true">● ● ●</span></div>
+        <img id="chrome-controls" src="images/chrome-mode-en.png" data-image="chrome-mode" width="1360" height="112"
+          alt="Developer mode switch highlighted at the top right of the Extensions page." data-alt="modeAlt">
+      </figure>
+    </section>
+
+    <section class="step" data-step aria-labelledby="folder-heading" hidden>
+      <div class="instructions">
+        <h2 id="folder-heading" tabindex="-1" data-text="folder">Select the ScrollKit folder</h2>
+        <p data-text="folderPrepare">Copy the folder path below before switching back to the Extensions tab.</p>
+        <div class="copy">
+          <textarea id="path" rows="2" readonly spellcheck="false" aria-label="Installed ScrollKit folder" data-label="folderLabel"></textarea>
+          <button type="button" class="primary" data-copy="path" data-text="copyFolder" disabled>Copy folder path</button>
+        </div>
+        <p id="missing-path" class="hint" data-text="missingPath" hidden>Run “Install ScrollKit (Windows)” to get the path for your computer.</p>
+        <ol class="actions">
+          <li data-text="folderLoad">In the Extensions tab, click “Load unpacked” at the top left.</li>
+          <li data-text="folderPaste">Paste the path into the address bar at the top of the Windows dialog and press Enter.</li>
+          <li data-text="folderConfirm">Click “Select Folder” at the bottom right.</li>
+        </ol>
+        <p class="after-folder" data-text="check">When the ScrollKit card appears on the Extensions page, return here and click “Next”.</p>
+      </div>
+      <div class="folder-visuals">
+        <figure class="visual chrome-capture">
+          <div class="window-top"><span class="window-label"><span class="mark" aria-hidden="true">1</span><code>chrome://extensions</code></span><span class="window-dots" aria-hidden="true">● ● ●</span></div>
+          <img src="images/chrome-extensions-en.png" data-image="chrome-extensions" width="1360" height="228"
+            alt="Load unpacked button highlighted at the top left of the Extensions page." data-alt="loadAlt">
+        </figure>
+        <div class="visual picker" aria-hidden="true">
+          <div class="window-top"><span data-text="pickerTitle">Select the extension directory</span><span class="window-dots">● ● ●</span></div>
+          <div class="picker-address">
+            <span class="mark">2</span>
+            <div class="highlight"><code>C:\…\ScrollKit\extension</code><kbd data-text="enter">Enter</kbd></div>
+          </div>
+          <div class="picker-body">
+            <span class="folder-icon"></span>
+            <span data-text="pickerFolder">ScrollKit extension folder</span>
+          </div>
+          <div class="picker-footer"><span class="mark">3</span><span class="file-button highlight" data-text="selectFolder">Select Folder</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="step" data-step aria-labelledby="use-heading" hidden>
+      <div class="instructions launch-instructions">
+        <h2 id="use-heading" tabindex="-1" data-text="use">Find ScrollKit</h2>
+        <h3 data-text="useChrome">In Chrome</h3>
+        <ol class="chrome-actions">
+          <li data-text="useChromeHelp">Click the Extensions icon (the puzzle piece) at the top right of Chrome.</li>
+          <li data-text="pinChrome">Click the pin to the right of ScrollKit to add it to the toolbar.</li>
+        </ol>
+        <p class="pin-note"><img src="images/chrome-unpin.svg" alt="" width="18" height="18"><span data-text="pinnedChrome">A crossed-out pin means ScrollKit is already pinned. Click ScrollKit in the toolbar to open it.</span></p>
+        <h3 data-text="useX">On X</h3>
+        <p data-text="useXHelp">Open or reload X. Click ScrollKit in the top-right corner of the page, or click the ScrollKit icon on a video to open that video in the player.</p>
+        <a id="open-x" class="primary start-link" href="https://x.com" target="_blank" rel="noopener" data-text="openX">Open X ↗</a>
+      </div>
+      <div class="folder-visuals">
+        <div class="visual" aria-hidden="true">
+          <div class="window-top">
+            <span>Chrome</span>
+            <span class="chrome-control"><span class="mark">1</span><span class="highlight chrome-icon"><img src="images/chrome-puzzle.svg" alt="" width="22" height="22"></span></span>
+          </div>
+          <div class="extensions-preview">
+            <span data-text="extensionMenu">Extensions</span>
+            <div class="extension-row">
+              <img src="favicon.svg" alt="" width="22" height="22"><span>ScrollKit</span>
+              <span class="chrome-control"><span class="mark">2</span><span class="highlight chrome-icon"><img src="images/chrome-pin.svg" alt="" width="22" height="22"></span></span>
+            </div>
+          </div>
+        </div>
+        <figure class="visual">
+          <div class="window-top"><code>x.com</code></div>
+          <div class="launch-preview">
+            <img src="images/x-integration.png" width="1120" height="540" data-alt="useAlt"
+              alt="The ScrollKit button at the top right of the page and the ScrollKit icon on a video, both highlighted.">
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <footer class="guide-footer">
+      <p id="copy-status" class="status" role="status"></p>
+      <div class="navigation">
+        <button id="back" type="button" class="secondary" data-text="back" hidden>Back</button>
+        <button id="next" type="button" class="secondary" data-text="next">Next <span aria-hidden="true">→</span></button>
+      </div>
+    </footer>
+  </div>
+
+  <aside class="help" aria-label="After setup" data-label="afterSetup">
+    <details>
+      <summary data-text="remote">Use the phone remote</summary>
+      <p data-text="remoteHelp">Open “ScrollKit Remote” from the Start menu, then choose “Mobile remote” in the ScrollKit popup.</p>
+    </details>
+    <details>
+      <summary data-text="update">Updating ScrollKit?</summary>
+      <p data-text="updateHelp">If ScrollKit is already installed, click the reload arrow on its card on the Extensions page.</p>
+    </details>
+  </aside>
+</main>
+</body>
+</html>

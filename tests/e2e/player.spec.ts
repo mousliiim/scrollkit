@@ -21,6 +21,12 @@ const videoState = () =>
   }));
 const activeIndex = () => page.locator('#scrollkit-player .frame.is-active').getAttribute('data-index');
 const ALL_NAMES = [...HOME_TWEETS, ...MIXER_TWEETS].map(tweet => tweet.name);
+/** Replies open with every new player: Escape closes them first, then the player. */
+const closePlayer = () =>
+  expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(player()).toBeHidden({ timeout: 500 });
+  }).toPass();
 
 test.beforeAll(async () => {
   session = await launchExtension();
@@ -122,7 +128,7 @@ test('the speed flyout holds a temporary rate and returns to the chosen one', as
 });
 
 test('replies load from X and post actions update after confirmation', async () => {
-  // Replies are open by default the first time; R closes them afterwards.
+  // Replies open with the first video; R closes them until the player closes.
   await expect(page.locator('#scrollkit-player .reply-list li').first()).toBeVisible();
   await expect(page.locator('#scrollkit-player .reply-list')).toContainText(REPLIES[0].text);
   expect(site.requests.some(request => request.name === 'TweetDetail')).toBe(true);
@@ -185,7 +191,7 @@ test('the button on a native video starts the player on that exact video', async
   await expect(player()).toBeVisible();
   await expect(page.locator('#scrollkit-player .post .author')).toHaveText(target.name);
   await expect(activeVideo()).toHaveAttribute('src', new RegExp(`/ext_tw_video/${target.id}/`));
-  await page.keyboard.press('Escape');
+  await closePlayer();
 });
 
 test('the watch history skips videos already seen in a new Home session', async () => {
@@ -203,7 +209,7 @@ test('the watch history skips videos already seen in a new Home session', async 
     const id = (await activeVideo().getAttribute('src'))?.match(/ext_tw_video\/(\d+)\//)?.[1];
     expect(watched.has(id ?? '')).toBe(false);
   }
-  await page.keyboard.press('Escape');
+  await closePlayer();
 });
 
 test('opening and closing repeatedly keeps at most five mounted videos and no leftovers', async () => {
@@ -212,8 +218,7 @@ test('opening and closing repeatedly keeps at most five mounted videos and no le
     await button.click({ force: true });
     await expect(activeVideo()).toBeAttached();
     expect(await page.locator('#scrollkit-player video').count()).toBeLessThanOrEqual(5);
-    await page.keyboard.press('Escape');
-    await expect(player()).toBeHidden();
+    await closePlayer();
   }
   expect(await page.locator('#scrollkit-player video').count()).toBe(0);
   expect(await page.locator('#scrollkit-launcher').count()).toBe(1);
@@ -226,5 +231,5 @@ test('SPA navigation keeps one launcher and the player works on the new route', 
   await page.locator('.scrollkit-on-video').first().click({ force: true });
   await expect(player()).toBeVisible();
   await expect(activeVideo()).toBeAttached();
-  await page.keyboard.press('Escape');
+  await closePlayer();
 });

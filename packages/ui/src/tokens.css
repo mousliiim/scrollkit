@@ -16,7 +16,7 @@
 
   /* Typography: Inter when the system has it, otherwise the platform UI font. No web font is shipped. */
   --sk-font: Inter, "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+    "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   --sk-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --sk-text-xs: 11px;
   --sk-text-sm: 12px;
@@ -24,61 +24,70 @@
   --sk-text-base: 14px;
   --sk-text-lg: 16px;
   --sk-text-xl: 20px;
+  --sk-text-2xl: 24px;
   --sk-weight-regular: 450;
   --sk-weight-medium: 560;
   --sk-weight-strong: 650;
   --sk-tracking-tight: -0.011em;
 
-  /* Palette, dark (default) */
-  --sk-background: #0b0b0b;
-  --sk-surface: #131313;
-  --sk-surface-elevated: #181818;
-  --sk-control: #1d1d1d;
-  --sk-control-hover: #252525;
-  --sk-control-active: #2c2c2c;
-  --sk-border: #2d2d2d;
+  /* Palette, dark (default): matte black page, graphite panels, one step lighter for hover and selection.
+   * Contrast comes from text weight, size and spacing before borders. */
+  --sk-background: #0f0f0f;
+  --sk-surface: #161616;
+  --sk-surface-elevated: #1c1c1c;
+  --sk-control: #1f1f1f;
+  --sk-control-hover: #272727;
+  --sk-control-active: #303030;
+  --sk-border: #2b2b2b;
   --sk-border-subtle: #212121;
-  --sk-border-strong: #3e3e3e;
-  --sk-text: #ededeb;
-  --sk-text-secondary: #a5a5a5;
-  --sk-text-muted: #909090;
-  --sk-action: #ededeb;
+  --sk-border-strong: #3d3d3d;
+  --sk-text: #f1f1f1;
+  --sk-text-secondary: #ababab;
+  --sk-text-muted: #8f8f8f;
+  --sk-action: #f1f1f1;
   --sk-action-hover: #ffffff;
-  --sk-action-text: #111111;
-  --sk-selected: #262626;
-  --sk-focus: #ededeb;
+  --sk-action-text: #0f0f0f;
+  --sk-selected: #272727;
+  --sk-focus: #f1f1f1;
   --sk-scrim: rgba(0, 0, 0, 0.56);
-  --sk-shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --sk-shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.03);
   --sk-shadow-raised: 0 4px 14px rgba(0, 0, 0, 0.28);
 
-  /* Semantic */
+  /* Semantic. Social colors are X's own and mark only real active states (liked, reposted, bookmarked). */
   --sk-success: #b5d6aa;
   --sk-danger: #f2a6a6;
   --sk-warning: #e6cb8f;
-  --sk-like: #f4b9ce;
-  --sk-repost: #bde0c0;
-  --sk-bookmark: #d5c4fa;
+  --sk-like: #f91880;
+  --sk-repost: #00ba7c;
+  --sk-bookmark: #1d9bf0;
   --sk-speed-slow: #baa8ed;
   --sk-speed-fast: #f1ac71;
 
   /* Video surfaces stay dark in every theme */
-  --sk-video: #050505;
-  --sk-video-bar: #0f0f0f;
-  --sk-video-border: #262626;
-  --sk-video-text: #f3f3f3;
+  --sk-video: #000000;
+  --sk-video-bar: #121212;
+  --sk-video-border: #222222;
+  --sk-video-text: #f1f1f1;
   --sk-video-muted: #b4b4b4;
-  --sk-video-track: #4d4d4d;
-  --sk-video-control-hover: #262626;
+  --sk-video-track: rgba(255, 255, 255, 0.22);
+  --sk-video-control-hover: rgba(255, 255, 255, 0.1);
+  --sk-video-control-active: rgba(255, 255, 255, 0.16);
   --sk-overlay-card: rgba(19, 19, 19, var(--sk-overlay-opacity, 0.86));
   --sk-overlay-border: rgba(255, 255, 255, 0.12);
 
   /* Geometry */
   --sk-radius-xs: 4px;
   --sk-radius-sm: 6px;
-  --sk-radius-md: 10px;
-  --sk-radius-lg: 14px;
-  --sk-radius-xl: 18px;
+  --sk-radius-md: 8px;
+  --sk-radius-lg: 12px;
+  --sk-radius-xl: 16px;
   --sk-radius-pill: 999px;
+  /* Component shapes: slightly rounded rectangles, never capsules. Compact controls (≤ 32px: transport,
+   * menu rows, toolbar buttons) use radius-control; 36–44px buttons, list rows and thumbnails radius-md;
+   * the video stage and menus radius-lg. Circles stay for avatars, status dots, switch thumbs and slider
+   * handles; pills only for switch tracks. */
+  --sk-radius-control: 6px;
+  --sk-radius-badge: 4px;
   --sk-space-1: 4px;
   --sk-space-2: 8px;
   --sk-space-3: 12px;
@@ -86,10 +95,16 @@
   --sk-space-5: 20px;
   --sk-space-6: 24px;
   --sk-space-8: 32px;
+  /* Layout: page gutter */
+  --sk-gutter: 24px;
   --sk-control-sm: 30px;
   --sk-control-md: 36px;
   --sk-control-lg: 44px;
   --sk-touch: 44px;
+  /* Icons (Lucide, 2px stroke): small in menus and metadata, medium in toolbars, large in the transport. */
+  --sk-icon-sm: 16px;
+  --sk-icon-md: 18px;
+  --sk-icon-lg: 20px;
 
   /* Motion */
   --sk-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
@@ -134,9 +149,9 @@
   --sk-success: #32643c;
   --sk-danger: #a12b2b;
   --sk-warning: #7a5a16;
-  --sk-like: #a3214f;
-  --sk-repost: #2d6b35;
-  --sk-bookmark: #5b3fa8;
+  --sk-like: #d0105f;
+  --sk-repost: #00805a;
+  --sk-bookmark: #1477c4;
   --sk-speed-slow: #6a50b3;
   --sk-speed-fast: #985023;
 }

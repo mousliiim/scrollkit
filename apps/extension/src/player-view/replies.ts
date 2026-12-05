@@ -4,7 +4,8 @@ import { postURL } from '@scrollkit/adapter-x';
 import type { ConversationReply, ConversationView } from '@scrollkit/core';
 import { language, translate } from '@scrollkit/i18n';
 import { attribute, text as label } from '@scrollkit/i18n/dom';
-import type { Overlays } from '@scrollkit/ui';
+import { icon, type Overlays } from '@scrollkit/ui';
+import { relativeTime, richText } from './markup';
 
 type ScheduledFrame = { owner: Window; id: number } | null;
 type ScheduledTimer = { owner: Window; id: number } | null;
@@ -17,7 +18,6 @@ const formats = {
 function createFormats(locale: string) {
   return {
     count: new Intl.NumberFormat(locale, { notation: 'compact' }),
-    date: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
     full: new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'long' }),
   };
 }
@@ -31,22 +31,29 @@ export type RepliesView = ConversationView['replies'] & {
   resetWindow(): void;
   /** Multiplies the default auto-scroll pace (0.5–2). */
   scrollSpeed(factor: number): void;
+  /** Handle of the post author, to mark their replies. */
+  author(handle: string | undefined): void;
 };
 
 export function createRepliesView(host: HTMLElement, overlays: Overlays, onMore: () => void): RepliesView {
   const root = host.shadowRoot;
   if (!root) throw new Error('The player host has no shadow root.');
-  const get = <T extends HTMLElement = HTMLElement>(selector: string): T => {
-    const element = root.querySelector<T>(selector);
+  const find = <T extends HTMLElement = HTMLElement>(scope: ParentNode, selector: string): T => {
+    const element = scope.querySelector<T>(selector);
     if (!element) throw new Error(`Player markup is missing ${selector}.`);
     return element;
   };
-  const thread = get('.thread');
-  const answerList = get('.reply-list');
-  const answerScroll = get('.thread-scroll');
+  // The profile card is a root-level flyout; everything else belongs to the replies panel. Other panels of the
+  // column reuse the same classes (`.thread-scroll`, `.thread-status`), so lookups stay inside `#thread`.
+  const get = <T extends HTMLElement = HTMLElement>(selector: string): T => find<T>(root, selector);
+  const thread = get('#thread');
+  const inThread = <T extends HTMLElement = HTMLElement>(selector: string): T => find<T>(thread, selector);
+  const answerList = inThread('.reply-list');
+  const answerScroll = inThread('.thread-scroll');
+  const answerStatus = inThread('.thread-status');
   const profile = get('.profile-card');
-  const more = get<HTMLButtonElement>('[data-action="more"]');
-  const control = (name: string) => get(`[data-action="${name}"]`);
+  const more = inThread<HTMLButtonElement>('[data-action="more"]');
+  const control = (name: string) => inThread(`[data-action="${name}"]`);
   const view = (): Window => {
     const owner = host.ownerDocument.defaultView;
     if (!owner) throw new Error('The player is detached from its window.');
@@ -61,6 +68,7 @@ export function createRepliesView(host: HTMLElement, overlays: Overlays, onMore:
   let bottomSince: number | undefined;
   let pauseUntil = 0;
   let speedFactor = 1;
+  let postAuthor = '';
 
   const pauseScroll = () => {
     pauseUntil = performance.now() + MANUAL_PAUSE_MS;
@@ -76,7 +84,8 @@ export function createRepliesView(host: HTMLElement, overlays: Overlays, onMore:
     scrollFrame = null;
     const elapsed = lastTick === undefined ? 0 : Math.min(now - lastTick, 60);
     lastTick = now;
-    if (performance.now() >= pauseUntil && !overlays.current() && answerList.childElementCount) {
+    // A list without a box (cinema, collapsed panel area) neither scrolls nor loads further pages in the background.
+    if (performance.now() >= pauseUntil && !overlays.current() && answerList.childElementCount && answerScroll.clientHeight) {
       const bottom = answerScroll.scrollHeight - answerScroll.clientHeight;
       if (answerScroll.scrollTop < bottom - 1) {
         bottomSince = undefined;
@@ -199,24 +208,46 @@ export function createRepliesView(host: HTMLElement, overlays: Overlays, onMore:
     const name = doc.createElement('strong');
     label(name, () => reply.name || (reply.handle ? `@${reply.handle}` : translate('X user')));
     author.append(name);
+    if (postAuthor && reply.handle.toLowerCase() === postAuthor) {
+      const badge = doc.createElement('span');
+      badge.className = 'reply-badge';
+      label(badge, 'Author');
+      author.append(badge);
+    }
     if (reply.handle && reply.name) {
       const handle = doc.createElement('span');
+      handle.className = 'reply-handle';
       handle.textContent = `@${reply.handle}`;
       author.append(handle);
     }
+    body.append(author);
     if (reply.date && Number.isFinite(Date.parse(reply.date))) {
       const time = doc.createElement('time');
       time.className = 'reply-time';
       const date = new Date(reply.date);
       time.dateTime = date.toISOString();
-      label(time, () => formats[language()].date.format(date));
+      label(time, () => relativeTime(date));
       attribute(time, 'title', () => formats[language()].full.format(date));
       body.append(time);
     }
     const paragraph = doc.createElement('p');
-    label(paragraph, () => reply.text || translate('View this reply on X'));
-    body.prepend(author);
+    paragraph.dir = 'auto';
+    if (reply.text) paragraph.append(richText(doc, reply.text));
+    else label(paragraph, 'View this reply on X');
     body.append(paragraph);
+    // Read-only count: liking a reply happens on X.
+    if (reply.likeCount !== undefined && Number.isSafeInteger(reply.likeCount) && reply.likeCount > 0) {
+      const likes = doc.createElement('span');
+      likes.className = 'reply-likes';
+      likes.setAttribute('role', 'img');
+      const count = reply.likeCount;
+      attribute(likes, 'aria-label', () => translate('{count} likes', { count: formats[language()].count.format(count) }));
+      likes.innerHTML = icon('like');
+      const value = doc.createElement('span');
+      label(value, () => formats[language()].count.format(count));
+      likes.append(value);
+      body.append(likes);
+    }
     if (/^[a-z0-9_]{1,15}$/i.test(reply.handle)) {
       const preview = doc.createElement('button');
       preview.className = 'avatar-trigger';
@@ -240,6 +271,9 @@ export function createRepliesView(host: HTMLElement, overlays: Overlays, onMore:
     resetWindow() {
       clearProfileTimer();
       resetScrollFrame();
+    },
+    author(handle) {
+      postAuthor = handle?.toLowerCase() ?? '';
     },
     scrollSpeed(factor) {
       speedFactor = Number.isFinite(factor) ? Math.min(2, Math.max(0.5, factor)) : 1;
@@ -274,9 +308,8 @@ export function createRepliesView(host: HTMLElement, overlays: Overlays, onMore:
       answerList.append(...replies.map(replyItem));
     },
     replyStatus(status, next = '', pending = false, hasNext = false) {
-      const info = get('.thread-status');
-      label(info, status);
-      info.hidden = !status;
+      label(answerStatus, status);
+      answerStatus.hidden = !status;
       more.hidden = !next;
       more.disabled = pending;
       label(more, next || '');

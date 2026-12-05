@@ -31,6 +31,10 @@ export interface Reply {
   name: string;
   text: string;
   likes?: number;
+  /** The reply it answers (a nested reply); the post itself by default. */
+  parent?: string;
+  /** X date format, for example `Wed Nov 27 11:00:00 +0000 2026`. */
+  date?: string;
 }
 
 /** Data served by the synthetic site; every field defaults to the fixtures of the browser tests. */
@@ -161,10 +165,10 @@ function conversation(focal: string, tweets: Tweet[], replies: Reply[]): unknown
             legacy: {
               id_str: item.id,
               conversation_id_str: focal,
-              in_reply_to_status_id_str: focal,
+              in_reply_to_status_id_str: item.parent ?? focal,
               full_text: item.text,
               favorite_count: item.likes ?? 3,
-              created_at: 'Wed Nov 27 11:00:00 +0000 2026',
+              created_at: item.date ?? 'Wed Nov 27 11:00:00 +0000 2026',
             },
           },
         },

@@ -40,7 +40,7 @@ import {
   type Seed,
   WINDOW_STATES,
 } from '@scrollkit/protocol';
-import { readSetting, saveSetting } from '@scrollkit/storage';
+import { readFlag, readSetting, saveSetting } from '@scrollkit/storage';
 import { browser } from 'wxt/browser';
 import { createPlayerView, type PlayerView } from '../player-view/player';
 import { REPLIES_SPEEDS } from '../player-view/template';
@@ -95,8 +95,47 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
   let remoteLink: 'off' | 'online' | 'offline' = 'off';
   /** Videos played in this session, most recent first (bounded). */
   let watched: { clip: Clip; at: number }[] = [];
-  let historyOpen = false;
   const HISTORY_LIMIT = 60;
+  /** Videos listed in "Up next": the loaded clips after the active one, in feed order. */
+  const UP_NEXT_LIMIT = 12;
+  let cinema = readFlag('cinema');
+
+  function renderUpNext(): void {
+    const items = [];
+    for (let offset = 1; offset <= UP_NEXT_LIMIT; offset++) {
+      const clip = deck.neighbor(offset);
+      if (!clip) break;
+      items.push({ key: clip.key, name: clip.name ?? '', handle: clip.user, text: clip.text ?? '', poster: clip.poster });
+    }
+    const discovery = session?.discovery;
+    if (discovery?.command === 'search') view.upNext(items, 'Search “{topic}” · X', { topic: discovery.topic });
+    else if (discovery?.command === 'shuffle') view.upNext(items, 'Random feed · X');
+    else if (session?.seed) view.upNext(items, 'Related videos · X');
+    else if (session?.context === '/home') view.upNext(items, 'Home · X');
+    else view.upNext(items, 'This X page');
+  }
+
+  function setCinema(value = !cinema): void {
+    cinema = value;
+    saveSetting('cinema', cinema);
+    view.cinema(cinema, true);
+  }
+
+  /**
+   * The side column shows one panel, and the view is the only record of which one: clicks, shortcuts, phone
+   * commands and a new session all go through it, so the history never stays "open" behind the replies.
+   */
+  const historyOpen = () => view.panel() === 'history';
+
+  /** Shows a panel of the side column; `null` collapses the panel area on narrow windows. */
+  function showPanel(name: 'up-next' | 'history' | null, focus = false): void {
+    if (name === 'history') {
+      toggleHistory(true, focus);
+      return;
+    }
+    if (conversation.isOpen()) conversation.setOpen(false, false);
+    view.toggleUpNext(name === 'up-next', focus);
+  }
 
   function renderHistory(): void {
     const current = deck.clip()?.key;
@@ -117,19 +156,19 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
 
   function remember(clip: Clip): void {
     watched = [{ clip, at: Date.now() }, ...watched.filter(item => item.clip.key !== clip.key)].slice(0, HISTORY_LIMIT);
-    if (historyOpen) renderHistory();
+    if (historyOpen()) renderHistory();
   }
 
-  function toggleHistory(force = !historyOpen): void {
-    historyOpen = force;
-    if (historyOpen) {
-      conversation.setOpen(false);
+  function toggleHistory(force = !historyOpen(), focus = true): void {
+    if (force) {
+      conversation.setOpen(false, false);
       renderHistory();
     }
-    view.toggleHistory(historyOpen, true);
+    view.toggleHistory(force, focus);
   }
 
-  function playFromHistory(key: string): void {
+  /** Plays a clip of the deck by its key (Up next, History, the phone's history). */
+  function playClip(key: string): void {
     const target = deck.find(key);
     if (target >= 0) deck.step(target - deck.index());
   }
@@ -161,14 +200,19 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     framing: () => windowController.toggleFit(),
     'auto-next': () => deck.toggleAutoNext(),
     captions: () => deck.toggleCaptions(),
+    cinema: () => setCinema(),
+    'up-next': () => showPanel('up-next'),
+    shuffle: () => shuffle(),
+    'up-next-item': key => playClip(key),
+    // The chevron disappears with the panel: the focus moves to the tab that opens it again.
+    'collapse-panel': () => showPanel(null, true),
     split: (value, commit) => windowController.split(value, commit),
+    // A tab selects its panel; R toggles the replies.
     replies: () => {
-      historyOpen = false;
-      conversation.setOpen(!conversation.isOpen());
+      if (!conversation.isOpen()) conversation.setOpen(true, false);
     },
-    'hide-replies': () => conversation.setOpen(false),
-    history: () => toggleHistory(),
-    'history-item': key => playFromHistory(key),
+    history: () => toggleHistory(true),
+    'history-item': key => playClip(key),
     more: () => void conversation.more(),
     auto: () => conversation.toggleAuto(),
     'replies-speed': value => setRepliesSpeed(value),
@@ -185,6 +229,7 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     {
       onSlide(clip) {
         remember(clip);
+        renderUpNext();
         remote.sync();
         routeDisplay(screenConnected, screenAudio);
         feed.mark(clip);
@@ -412,7 +457,7 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
         void applyPhonePostAction(command);
         break;
       case 'history-play':
-        playFromHistory(command.key);
+        playClip(command.key);
         break;
       default:
         if (isDiscoveryCommand(command)) start(null, undefined, command);
@@ -423,9 +468,12 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     remoteLink = link;
     view.remote({ link, screen: screenConnected });
   });
+  const shuffleButton = view.shadow.querySelector<HTMLElement>('[data-action="shuffle"]');
+  if (shuffleButton) shuffleButton.hidden = !xDescriptor.capabilities.includes('shuffle');
   document.body.append(view.host);
   launcher = mountLaunchers(feed, (seed, source) => start(seed, source));
   applyTheme();
+  view.cinema(cinema, true);
   setRepliesSpeed(readSetting('replies-speed', '1'), false);
   system.addEventListener('change', applyTheme);
 
@@ -443,18 +491,20 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     p: () => void windowController.toggle(),
     z: () => windowController.resizeNext(),
     v: () => windowController.toggleFit(),
-    r: () => {
-      historyOpen = false;
-      conversation.setOpen(!conversation.isOpen(), false);
-    },
+    r: () => conversation.setOpen(!conversation.isOpen(), false),
     h: () => toggleHistory(),
+    // Same conditions as the cinema button: no preference is saved where cinema has no visible effect.
+    c: () => {
+      if (view.cinemaAvailable()) setCinema();
+    },
     a: () => conversation.toggleAuto(),
     t: () => setTheme(effectiveTheme() === 'light' ? 'dark' : 'light'),
     '?': () => view.help(),
     Escape: () => {
       if (windowController.presenting()) void windowController.remoteFullscreen(false);
       else if (conversation.isOpen()) conversation.setOpen(false);
-      else if (historyOpen) toggleHistory(false);
+      else if (historyOpen()) toggleHistory(false);
+      else if (view.panelCollapsible()) view.toggleUpNext(false, true);
       else if (windowController.active()) windowController.closeMini();
       else close();
     },
@@ -503,7 +553,7 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
 
   function redrawActions(id: string): void {
     if (open && deck.clip()?.postId === id) view.engagement(postActions.read(id));
-    if (historyOpen && watched.some(({ clip }) => clip.postId === id)) renderHistory();
+    if (historyOpen() && watched.some(({ clip }) => clip.postId === id)) renderHistory();
   }
 
   async function togglePost(kind: 'like' | 'repost' | 'bookmark'): Promise<void> {
@@ -556,6 +606,7 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
   function refresh(): void {
     if (!open || !session) return;
     deck.update(session.clips);
+    renderUpNext();
     void feed.replenish(deck.index());
   }
 
@@ -605,6 +656,12 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     else view.focus();
   }
 
+  /** Random feed started from the player itself: the same discovery command as the phone remote's shuffle. */
+  function shuffle(): void {
+    const id = [...crypto.getRandomValues(new Uint8Array(8))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    start(null, undefined, { command: 'shuffle', id });
+  }
+
   function close(): void {
     if (!open) return;
     open = false;
@@ -616,8 +673,8 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     view.dismissMenu();
     conversation.reset();
     conversation.setPhoneOpen(false);
-    historyOpen = false;
     view.toggleHistory(false);
+    view.toggleUpNext(false);
     feed.stop();
     view.host.hidden = true;
     deck.reset();

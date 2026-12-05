@@ -22,7 +22,7 @@ import { attribute, localizeMarkup, refreshLanguage, text } from '@scrollkit/i18
 import type { Clip, PostAction, PostStats } from '@scrollkit/protocol';
 import { brandMark, brandMarkOnLight, createOverlays, type IconName, icon } from '@scrollkit/ui';
 import tokens from '@scrollkit/ui/tokens.css?inline';
-import { choice, clock, countLabel, rateLabel } from './markup';
+import { choice, clock, countLabel, rateLabel, richText } from './markup';
 import styles from './player.css?inline';
 import { createRepliesView, type RepliesView } from './replies';
 import { createSpeedControls } from './speed-controls';
@@ -56,9 +56,16 @@ export interface PlayerActions {
   framing(): void;
   'auto-next'(): void;
   captions(): void;
+  /** Theater layout: the stage takes the full width, the side column steps aside. */
+  cinema(): void;
+  /** Shows the "Up next" tab (and expands the panel area on narrow windows). */
+  'up-next'(): void;
+  /** Plays a video of the "Up next" list (its clip key). */
+  'up-next-item'(value: string): void;
+  /** Collapses the panel area on narrow windows (the mini player keeps a bigger video). */
+  'collapse-panel'(): void;
   split(value: number, commit: boolean): void;
   replies(): void;
-  'hide-replies'(): void;
   /** Opens or closes the history panel. */
   history(): void;
   /** Plays a video of the history (its clip key). */
@@ -71,6 +78,8 @@ export interface PlayerActions {
   bookmark(): void;
   share(): void;
   retry(): void;
+  /** Replaces the feed with a random mix of videos (same as the phone remote's shuffle). */
+  shuffle(): void;
   close(): void;
 }
 
@@ -92,6 +101,16 @@ export interface PlayerView extends DeckView, ConversationView, WindowView, Keyb
   /** Videos watched in this session, most recent first. */
   history(items: readonly HistoryItem[]): void;
   toggleHistory(active: boolean, focus?: boolean): void;
+  /** Next videos of the current feed and where they come from. */
+  upNext(items: readonly UpNextItem[], origin: string, values?: Record<string, string | undefined>): void;
+  toggleUpNext(active: boolean, focus?: boolean): void;
+  /** True when the panel area can collapse (narrow windows, mini player). */
+  panelCollapsible(): boolean;
+  /** The panel chosen in the side column; `null` when none was (wide: "Up next", narrow: collapsed). */
+  panel(): 'up-next' | 'replies' | 'history' | null;
+  /** The cinema button is on screen: the layout can take the full width (wide tab, not fullscreen). */
+  cinemaAvailable(): boolean;
+  cinema(active: boolean, available: boolean): void;
   /** Phone remote link and external screen state, for the header indicator. */
   remote(state: RemoteIndicator): void;
 }
@@ -107,6 +126,14 @@ export interface HistoryItem {
   poster: string;
   at: number;
   stats: PostStats | undefined;
+}
+
+export interface UpNextItem {
+  key: string;
+  name: string;
+  handle: string;
+  text: string;
+  poster: string;
 }
 
 export interface RemoteIndicator {
@@ -160,11 +187,19 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
   const track = get('.track');
   const seek = get<HTMLInputElement>('.seek');
   const volume = get<HTMLInputElement>('.volume');
+  const timeCurrent = get('.time-current');
+  const timeTotal = get('.time-total');
   const layout = get('.layout');
   const split = get('.split');
   const thread = get('.thread');
   const answersButton = control('replies');
-  const historyButton = shadow.querySelector<HTMLButtonElement>('.panel-tab[data-action="history"]');
+  const historyButton = control('history');
+  const upNextButton = control('up-next');
+  const upNextPanel = get('.up-next');
+  const upNextList = get('.up-next-list');
+  const tabList = get('.tab-list');
+  const collapseButton = control('collapse-panel');
+  const controlsAll = (name: string) => shadow.querySelectorAll<HTMLButtonElement>(`button[data-action="${name}"]`);
   const historyPanel = get('.history');
   const historyList = get('.history-list');
   const notice = get('.notice');
@@ -251,8 +286,6 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
     host.addEventListener(type, () => fullscreenIdle.activity(), { passive: true });
   }
   host.addEventListener('focusin', () => fullscreenIdle.activity());
-  answersButton.setAttribute('aria-expanded', 'false');
-  answersButton.setAttribute('aria-controls', 'thread');
   const overlays = createOverlays(shadow, menuTrigger);
   const replies = createRepliesView(host, overlays, actions.more);
   const { show: showMenu, dismiss: dismissMenu, place: placeMenu, current: opened } = overlays;
@@ -281,15 +314,16 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
     if (Number.isFinite(timestamp)) {
       const date = new Date(timestamp);
       element.dateTime = date.toISOString();
-      element.textContent = new Intl.DateTimeFormat(language(), { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+      // Bound so a language change re-formats the date of the video already shown.
+      text(element, () => new Intl.DateTimeFormat(language(), { dateStyle: 'medium', timeStyle: 'short' }).format(date));
     } else {
       element.removeAttribute('datetime');
-      element.textContent = '';
+      text(element, () => '');
     }
   };
   const initial = (name: string | undefined, handle: string | undefined) => (name || handle || 'X').slice(0, 1).toUpperCase();
 
-  for (const element of [control('down'), control('up'), control('download'), answersButton]) element.disabled = true;
+  for (const element of [...controlsAll('down'), control('up'), control('download'), answersButton]) element.disabled = true;
   shadow.addEventListener('click', event => {
     const origin = event.target;
     if (!isElement(origin)) return;
@@ -361,60 +395,155 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
   labelRepliesSpeeds();
   let repliesSpeedValue = 1;
 
-  // "Replies 12" tab: the count next to the label; the title says what a press does.
+  // "Replies 12" tab: the count next to the label. Like the other tabs, its name says what it is, not what a press
+  // does (selecting a tab never closes it).
   let replyCount: number | undefined;
-  const repliesLabel = get('.replies-label');
   const repliesCount = get('.replies-count');
   const labelRepliesButton = () => {
-    const open = answersButton.getAttribute('aria-expanded') === 'true';
-    const label = open ? 'Hide replies (R)' : 'Show replies (R)';
-    text(repliesLabel, 'Replies');
     repliesCount.hidden = replyCount === undefined;
     text(repliesCount, () => (replyCount === undefined ? '' : countLabel(replyCount)));
-    const title = () => (replyCount === undefined ? translate(label) : `${translate(label)} · ${countLabel(replyCount)}`);
+    const title = () =>
+      replyCount === undefined ? translate('Replies (R)') : `${translate('Replies (R)')} · ${countLabel(replyCount)}`;
     attribute(answersButton, 'aria-label', title);
     attribute(answersButton, 'title', title);
   };
-  const threadCount = get('.thread .thread-count');
   const showReplyCount = (count?: number) => {
     replyCount = count;
-    threadCount.hidden = count === undefined;
-    text(threadCount, () => (count === undefined ? '' : countLabel(count)));
     labelRepliesButton();
   };
-  let repliesOpen = false;
-  let historyOpen = false;
-  const syncPanels = () => {
-    layout.classList.toggle('show-thread', repliesOpen || historyOpen);
-    layout.classList.toggle('show-history', historyOpen);
-    thread.hidden = !repliesOpen;
-    historyPanel.hidden = !historyOpen;
-    historyButton?.setAttribute('aria-expanded', String(historyOpen));
-    historyButton?.setAttribute('aria-pressed', String(historyOpen));
+  // One panel at a time. `null`: nothing chosen, so wide windows show "Up next" and narrow ones collapse
+  // the panel area under the post.
+  let panel: 'up-next' | 'replies' | 'history' | null = null;
+  const tabs = [
+    [upNextButton, upNextPanel, 'up-next'],
+    [answersButton, thread, 'replies'],
+    [historyButton, historyPanel, 'history'],
+  ] as const;
+  /** `aria-selected` follows what is on screen: a collapsed panel area (narrow layouts) selects no tab. */
+  const syncSelection = () => {
+    const collapsed = panel === null && !upNextPanel.checkVisibility();
+    for (const [trigger, section] of tabs) trigger.setAttribute('aria-selected', String(!collapsed && !section.hidden));
   };
+  const syncPanels = () => {
+    const shown = panel ?? 'up-next';
+    layout.classList.toggle('show-thread', panel !== null);
+    layout.classList.toggle('show-history', panel === 'history');
+    for (const [trigger, section, name] of tabs) {
+      const selected = name === shown;
+      section.hidden = !selected;
+      // Roving focus: the tab of the panel that opens stays in the Tab sequence, even when the area is collapsed.
+      trigger.tabIndex = selected ? 0 : -1;
+    }
+    collapseButton.setAttribute('aria-expanded', String(panel !== null));
+    syncSelection();
+  };
+  // The layout (wide or stacked) depends on the window: selection is checked again when the tabs get the focus.
+  tabList.addEventListener('focusin', syncSelection);
+  // Tabs follow the ARIA pattern: arrows, Home and End move between them and show the panel.
+  tabList.addEventListener('keydown', event => {
+    const order = tabs.map(([trigger]) => trigger);
+    const current = tabs.findIndex(([trigger]) => trigger === event.target);
+    if (current < 0) return;
+    const next =
+      event.key === 'ArrowRight'
+        ? (current + 1) % order.length
+        : event.key === 'ArrowLeft'
+          ? (current + order.length - 1) % order.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? order.length - 1
+              : -1;
+    const target = order[next];
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+    if (!target.disabled) target.click();
+  });
+  syncPanels();
 
   // The post description is clamped; "Show more" appears only when the text does not fit.
   const captionText = get('.caption');
   const captionMore = get<HTMLButtonElement>('.caption-more');
   const postCard = get('.post');
   let captionExpanded = false;
+  /**
+   * Links of a clamped caption leave the Tab sequence until "Show more" expands it: focusing a link past the visible
+   * lines would scroll the clamped box and make the title jump.
+   */
+  const captionLinks = (tabbable: boolean) => {
+    for (const link of captionText.querySelectorAll<HTMLAnchorElement>('a')) link.tabIndex = tabbable ? 0 : -1;
+  };
   const measureCaption = () => {
     postCard.classList.toggle('expanded', captionExpanded);
     captionMore.setAttribute('aria-expanded', String(captionExpanded));
     text(captionMore, captionExpanded ? 'Show less' : 'Show more');
     if (captionExpanded) {
       captionMore.hidden = false;
+      captionLinks(true);
       return;
     }
     captionMore.hidden = true;
-    host.ownerDocument.defaultView?.requestAnimationFrame(() => {
-      captionMore.hidden = captionText.hidden || captionText.scrollHeight <= captionText.clientHeight + 1;
+    host.ownerDocument.defaultView?.requestAnimationFrame(checkClamp);
+  };
+  function checkClamp(): void {
+    if (captionExpanded) return;
+    const clamped = !captionText.hidden && captionText.scrollHeight > captionText.clientHeight + 1;
+    captionMore.hidden = !clamped;
+    captionLinks(!clamped);
+  }
+  /** The window changed size: the clamp and the visible panel may have changed with the layout. */
+  let relayoutFrame = false;
+  const relayout = () => {
+    const owner = host.ownerDocument.defaultView;
+    if (relayoutFrame || !owner) return;
+    relayoutFrame = true;
+    owner.requestAnimationFrame(() => {
+      relayoutFrame = false;
+      checkClamp();
+      syncSelection();
     });
   };
   captionMore.addEventListener('click', () => {
     captionExpanded = !captionExpanded;
     measureCaption();
   });
+
+  let cinemaActive = false;
+  function upNextEntry(item: UpNextItem): HTMLLIElement {
+    const doc = host.ownerDocument;
+    const entry = doc.createElement('li');
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'up-next-item';
+    button.dataset.action = 'up-next-item';
+    button.dataset.value = item.key;
+    const thumb = doc.createElement('span');
+    thumb.className = 'up-next-thumb';
+    const letter = initial(item.name, item.handle);
+    if (item.poster) {
+      const image = doc.createElement('img');
+      image.alt = '';
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.addEventListener('error', () => thumb.replaceChildren(letter), { once: true });
+      image.src = item.poster;
+      thumb.append(image);
+    } else thumb.textContent = letter;
+    const body = doc.createElement('span');
+    body.className = 'up-next-body';
+    const title = doc.createElement('strong');
+    const who = item.name || (item.handle ? `@${item.handle}` : '');
+    // X posts have no title: the post text leads, the author follows.
+    text(title, () => item.text || translate('Video by {name}', { name: who || translate('Post on X') }));
+    const author = doc.createElement('span');
+    author.className = 'up-next-author';
+    author.textContent = who;
+    body.append(title, author);
+    button.append(thumb, body);
+    entry.append(button);
+    return entry;
+  }
 
   const view: PlayerView = {
     host,
@@ -424,7 +553,10 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
     stage: get('.stage'),
     float: control('float'),
     dismissMenu,
-    placeMenu: () => placeMenu(),
+    placeMenu: () => {
+      placeMenu();
+      relayout();
+    },
     empty(message, retry = '', values) {
       text(get('.empty span'), message, values);
       control('retry').hidden = !retry;
@@ -439,6 +571,8 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       placeMenu();
     },
     focus: () => {
+      // The player was hidden or moved to another window: the tab selection follows the layout now on screen.
+      syncSelection();
       const full = shadow.fullscreenElement;
       (isFocusable(full) ? full : shell).focus({ preventScroll: true });
     },
@@ -473,7 +607,7 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
     },
     actualSpeed: speedControls.setActual,
     autoNext(enabled) {
-      control('auto-next').setAttribute('aria-pressed', String(enabled));
+      for (const element of controlsAll('auto-next')) element.setAttribute('aria-pressed', String(enabled));
     },
     captions(available, enabled) {
       control('captions').hidden = !available;
@@ -508,7 +642,7 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       const framing = control('framing');
       const fill = fit === 'fill';
       framing.setAttribute('aria-pressed', String(fill));
-      attribute(framing, 'title', fill ? 'Fill · Cropped to frame (V)' : 'Fit · Whole image (V)');
+      attribute(framing, 'title', fill ? 'Fill: the video is cropped to the frame (V)' : 'Fit: the whole video is visible (V)');
       const caption = framing.querySelector('span');
       if (caption) text(caption, fill ? 'Fill' : 'Fit');
       if (splitValue !== undefined) {
@@ -544,8 +678,8 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       text(get('.author'), () => video?.name || handle || translate('Post on X'));
       get('.post-handle').textContent = video?.name ? handle : '';
       formatDate(get<HTMLTimeElement>('.post-date'), video?.date);
-      get('.thread-author').textContent = video?.user ? handle : '';
-      get('.caption').textContent = video?.text ?? '';
+      replies.author(video?.user);
+      get('.caption').replaceChildren(richText(host.ownerDocument, video?.text ?? ''));
       get('.caption').hidden = !video?.text;
       fullscreenPostAuthor.textContent = video?.name || (video?.user ? `@${video.user}` : translate('Post on X'));
       fullscreenPostHandle.textContent = video?.name && video.user ? `@${video.user}` : '';
@@ -554,7 +688,7 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       if (video?.avatar && fullscreenPostImage.src !== video.avatar) fullscreenPostImage.src = video.avatar;
       else if (!video?.avatar) fullscreenPostImage.removeAttribute('src');
       formatDate(fullscreenPostTime, video?.date);
-      fullscreenPostText.textContent = video?.text ?? '';
+      fullscreenPostText.replaceChildren(richText(host.ownerDocument, video?.text ?? '', { links: false }));
       renderStats(fullscreenPostStats, video?.stats);
       fullscreenPostCaption.hidden = !fullscreenActive || !video?.text;
       if (fullscreenActive && video?.text) fullscreenIdle.activity();
@@ -571,7 +705,10 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       seek.disabled = !duration;
       // From the value the input kept (snapped to its step), so the played part ends under the thumb.
       seek.style.setProperty('--progress', String(duration ? Math.min(1, seek.valueAsNumber / duration) : 0));
-      get('.time').textContent = `${clock(video.currentTime)} / ${clock(duration)}`;
+      const current = clock(video.currentTime);
+      const total = ` / ${clock(duration)}`;
+      if (timeCurrent.textContent !== current) timeCurrent.textContent = current;
+      if (timeTotal.textContent !== total) timeTotal.textContent = total;
       attribute(seek, 'aria-valuetext', '{time} of {duration}', { time: clock(video.currentTime), duration: clock(duration) });
       volume.value = String(silent ? 0 : (video.volume ?? 1));
       setControl('play', video.paused ? 'play' : 'pause', video.paused ? 'Play (Space)' : 'Pause (Space)');
@@ -582,14 +719,15 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       measureCaption();
       replies.resetWindow();
       host.toggleAttribute('data-floating', active);
+      relayout();
       shell.setAttribute('aria-modal', String(!active));
       control('float').hidden = !supported;
       control('fullscreen').hidden = active;
+      host.toggleAttribute('data-cinema', !active && cinemaActive);
+      control('cinema').hidden = active;
       const size = menuTrigger('size');
       if (size) size.hidden = !active;
-      setControl('float', active ? 'restore' : 'float', active ? 'Return player to tab' : 'Open floating player');
-      const caption = control('float').querySelector('span');
-      if (caption) text(caption, active ? 'Return to tab' : 'Mini player');
+      setControl('float', active ? 'restore' : 'float', active ? 'Return player to tab (P)' : 'Mini player (P)');
     },
     full(active) {
       fullscreenActive = active;
@@ -604,7 +742,7 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
         fullscreenPostCaption.inert = true;
       }
       fullscreenPostCaption.hidden = !active || !fullscreenPostText.textContent;
-      setControl('fullscreen', active ? 'shrink' : 'fullscreen', active ? 'Exit fullscreen' : 'Fullscreen');
+      setControl('fullscreen', active ? 'shrink' : 'fullscreen', active ? 'Exit fullscreen (F)' : 'Fullscreen (F)');
     },
     fullscreenComments(enabled) {
       fullscreenCommentButton.setAttribute('aria-pressed', String(enabled));
@@ -648,7 +786,7 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       fullscreenCommentImage.hidden = !reply.avatar;
       if (reply.avatar && fullscreenCommentImage.src !== reply.avatar) fullscreenCommentImage.src = reply.avatar;
       else if (!reply.avatar) fullscreenCommentImage.removeAttribute('src');
-      fullscreenCommentText.textContent = reply.text || '';
+      fullscreenCommentText.replaceChildren(richText(host.ownerDocument, reply.text || '', { links: false }));
       formatDate(fullscreenCommentTime, reply.date);
       renderStats(fullscreenCommentStats, reply);
     },
@@ -658,7 +796,7 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
     },
     navigate(previous, next) {
       control('up').disabled = !previous;
-      control('down').disabled = !next;
+      for (const element of controlsAll('down')) element.disabled = !next;
     },
     downloading(active, hasVideo = true) {
       control('download').disabled = active || !hasVideo;
@@ -675,14 +813,12 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       }
     },
     toggleReplies(active, focus) {
-      repliesOpen = active;
-      if (active) historyOpen = false;
+      if (active) panel = 'replies';
+      else if (panel === 'replies') panel = null;
       syncPanels();
       if (!active && opened()?.name === 'profile') dismissMenu();
-      answersButton.setAttribute('aria-expanded', String(active));
-      labelRepliesButton();
       measureCaption();
-      if (focus) (active ? control('hide-replies') : answersButton).focus();
+      if (focus) answersButton.focus();
     },
     repliesSpeed(value) {
       repliesSpeedValue = value;
@@ -694,6 +830,7 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
     engagement(record) {
       renderStats(fullscreenPostStats, record?.stats);
       const count = record?.stats.replyCount;
+      // The post row shows counts next to the icons; the action stays in the title.
       if (count !== undefined && count !== replyCount) showReplyCount(count);
       for (const [kind, verb, inverse] of POST_ACTION_LABELS) {
         const button = control(kind);
@@ -709,7 +846,7 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
         const caption = button.querySelector('span');
         if (!caption) continue;
         // Counts next to the icons; the label stays in the title and for assistive technology.
-        text(caption, () => (kind !== 'bookmark' && count !== undefined && count > 0 ? countLabel(count) : ''));
+        text(caption, () => (count !== undefined && count > 0 ? countLabel(count) : ''));
       }
     },
     history(items) {
@@ -790,27 +927,66 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       get('.history-empty').hidden = items.length > 0;
     },
     toggleHistory(active, focus) {
-      historyOpen = active;
-      if (active) repliesOpen = false;
-      answersButton.setAttribute('aria-expanded', String(repliesOpen));
-      labelRepliesButton();
+      if (active) panel = 'history';
+      else if (panel === 'history') panel = null;
       syncPanels();
       measureCaption();
-      if (focus) (active ? get<HTMLButtonElement>('.history [data-action="history"]') : historyButton)?.focus();
+      if (focus) historyButton.focus();
+    },
+    toggleUpNext(active, focus) {
+      if (active) panel = 'up-next';
+      else if (panel === 'up-next') panel = null;
+      syncPanels();
+      measureCaption();
+      if (focus) upNextButton.focus();
+    },
+    panelCollapsible: () => collapseButton.checkVisibility(),
+    panel: () => panel,
+    cinemaAvailable: () => control('cinema').checkVisibility(),
+    upNext(items, origin, values) {
+      text(get('.up-next-origin'), origin, values);
+      const keys = items.map(item => item.key).join('\n');
+      if (upNextList.dataset.keys !== keys) {
+        upNextList.dataset.keys = keys;
+        // The list shifts by one at every video: rows already shown are kept, with their loaded thumbnail.
+        const rows = new Map<string, HTMLLIElement>();
+        for (const row of upNextList.querySelectorAll<HTMLLIElement>(':scope > li')) {
+          const key = row.firstElementChild?.getAttribute('data-value');
+          if (key) rows.set(key, row);
+        }
+        // Moving a row detaches it for a moment: a row that had the focus gets it back.
+        const focused = shadow.activeElement;
+        upNextList.replaceChildren(...items.map(item => rows.get(item.key) ?? upNextEntry(item)));
+        if (isFocusable(focused) && focused.isConnected && shadow.activeElement !== focused)
+          focused.focus({ preventScroll: true });
+      }
+      get('.up-next-empty').hidden = items.length > 0;
+    },
+    cinema(active, available) {
+      cinemaActive = active;
+      host.toggleAttribute('data-cinema', active && !host.hasAttribute('data-floating'));
+      const button = control('cinema');
+      button.hidden = !available || host.hasAttribute('data-floating');
+      button.setAttribute('aria-pressed', String(active));
+      setControl('cinema', 'cinema', active ? 'Default view (C)' : 'Cinema mode (C)');
+      placeMenu();
     },
     remote({ link, screen }) {
       for (const dot of shadow.querySelectorAll<HTMLElement>('.remote-dot')) dot.dataset.state = link;
       const line = get('.remote-line');
       text(line, link === 'online' ? 'Connected' : link === 'offline' ? 'Remote not running' : 'Off');
-      get('.remote-screen').hidden = !screen;
+      text(get('.remote-screen'), screen ? 'Connected' : 'None');
+      get('.screen-dot').dataset.state = screen ? 'online' : 'off';
+      get('.remote-screen-chip').hidden = !screen;
       const trigger = menuTrigger('remote');
       if (trigger) {
-        const title =
+        const phone =
           link === 'online'
             ? 'Phone remote · connected'
             : link === 'offline'
               ? 'Phone remote · not running'
               : 'Phone remote · off';
+        const title = () => (screen ? `${translate(phone)} · ${translate('External screen connected')}` : translate(phone));
         attribute(trigger, 'title', title);
         attribute(trigger, 'aria-label', title);
       }

@@ -69,10 +69,11 @@ button:focus-visible, .language-select:focus-visible { outline: 3px solid #fffff
 .overlay-card {
   position: absolute;
   padding: 24px;
-  border: 1px solid rgba(255, 255, 255, .12);
-  border-radius: 20px;
-  background: rgba(19, 19, 19, .9);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 16px;
+  background-color: rgba(16, 16, 16, .9);
+  background-image: linear-gradient(rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 3.5em);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 18px 48px rgba(0, 0, 0, .5);
   color: #ffffff;
   font-size: 24px;
   overflow-wrap: break-word;
@@ -83,35 +84,36 @@ button:focus-visible, .language-select:focus-visible { outline: 3px solid #fffff
 #screen-comment { -webkit-transform-origin: top right; transform-origin: top right; }
 #screen-comment { top: 3%; right: 3%; z-index: 3; width: 48%; max-width: 900px; font-size: 26px; }
 .overlay-head { display: table; width: 100%; }
-.overlay-avatar { position: relative; display: table-cell; vertical-align: middle; width: 2.6em; height: 2.6em; }
+.overlay-avatar { position: relative; display: table-cell; vertical-align: middle; width: 2.4em; height: 2.4em; }
 .overlay-avatar span, .overlay-avatar img {
   display: block;
-  width: 2.6em;
-  height: 2.6em;
-  border: 1px solid rgba(255, 255, 255, .2);
+  width: 2.4em;
+  height: 2.4em;
   border-radius: 50%;
-  background: #2a2a2a;
-  line-height: 2.6em;
+  background: #2e2e2e;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .1);
+  line-height: 2.4em;
   text-align: center;
   font-weight: 650;
 }
 .overlay-avatar img { position: absolute; top: 0; left: 0; object-fit: cover; }
-.overlay-identity { display: table-cell; vertical-align: middle; width: 100%; max-width: 0; padding-left: .6em; line-height: 1.25; }
-.overlay-identity strong { display: block; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.overlay-meta { margin: 0; overflow: hidden; color: #b4b4b4; font-size: .74em; text-overflow: ellipsis; white-space: nowrap; }
+.overlay-identity { display: table-cell; vertical-align: middle; width: 100%; max-width: 0; padding-left: .65em; line-height: 1.2; }
+.overlay-identity strong { display: block; overflow: hidden; font-size: .92em; font-weight: 700; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
+.overlay-meta { margin: .15em 0 0; overflow: hidden; color: #9e9e9e; font-size: .68em; text-overflow: ellipsis; white-space: nowrap; }
 .overlay-meta span:empty { display: none; }
 .overlay-meta span:not(:empty) + time:not([hidden])::before { content: "\00B7"; margin: 0 .45em; }
-.overlay-card > p { overflow: hidden; margin: .7em 0 0; color: #f2f2f0; line-height: 1.45; }
-#text { max-height: 5.8em; }
+.overlay-card > p { overflow: hidden; margin: .75em 0 0; color: #ececec; line-height: 1.42; unicode-bidi: plaintext; }
+.overlay-card .mention { color: #ffffff; font-weight: 650; }
+/* Long texts end with an ellipsis on a whole line (max-height alone for browsers without line clamping). */
+#text, #comment-text { display: -webkit-box; -webkit-box-orient: vertical; }
+#text { max-height: 5.68em; -webkit-line-clamp: 4; }
 #text:empty { display: none; }
-#comment-text { max-height: 7.25em; }
-.overlay-stats { margin-top: .75em; padding-top: .6em; border-top: 1px solid rgba(255, 255, 255, .14); color: #d2d2d2; font-size: .7em; font-weight: 560; }
-.overlay-stats span { display: inline-block; margin-right: 1.4em; white-space: nowrap; }
-.overlay-stats svg { width: 1.2em; height: 1.2em; margin-right: .4em; vertical-align: -.22em; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.overlay-stats [data-stat="repost"] svg { fill: none; stroke-width: 2.6; }
-.overlay-stats [data-stat="like"] svg { color: #f4b9ce; }
-.overlay-stats [data-stat="repost"] svg { color: #bde0c0; }
-.overlay-stats [data-stat="bookmark"] svg { color: #d5c4fa; }
+#comment-text { max-height: 7.1em; -webkit-line-clamp: 5; }
+/* Read-only counts: neutral icons, numbers in white (X colors are kept for real active states). */
+.overlay-stats { margin-top: .9em; color: #a8a8a8; font-size: .66em; }
+.overlay-stats span { display: inline-block; margin-right: 1.5em; white-space: nowrap; }
+.overlay-stats b { color: #f1f1f1; font-weight: 650; }
+.overlay-stats svg { width: 1.25em; height: 1.25em; margin-right: .4em; vertical-align: -.24em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .tools { position: absolute; right: 3%; bottom: 3%; width: auto; text-align: right; pointer-events: auto; z-index: 4; opacity: 1; -webkit-transition: opacity .45s ease; transition: opacity .45s ease; }
 /* No movement for a few seconds: the buttons fade away (they come back on any mouse, touch or remote key). */
 #viewer[data-idle] .tools { opacity: 0; pointer-events: none; }
@@ -147,7 +149,7 @@ button:focus-visible, .language-select:focus-visible { outline: 3px solid #fffff
   #screen-code { margin-top: 28px; }
 }
 @media (max-width: 700px) and (orientation: portrait) {
-  .overlay-card { padding: 12px; border-radius: 14px; }
+  .overlay-card { padding: 12px; border-radius: 12px; }
   #caption { bottom: 2%; left: 2%; width: 63%; font-size: 14px; }
   #screen-comment { top: 2%; right: 2%; width: 63%; font-size: 15px; }
   .tools { right: 2%; bottom: 2%; }
@@ -181,7 +183,7 @@ button:focus-visible, .language-select:focus-visible { outline: 3px solid #fffff
  * instead of stopping at a fixed size. Browsers without clamp() keep the fixed sizes above. */
 @supports (font-size: clamp(1px, 2vw, 3px)) {
   @media (orientation: landscape) {
-    .overlay-card { padding: clamp(16px, 1.5vw, 44px); border-radius: clamp(14px, 1.1vw, 30px); }
+    .overlay-card { padding: clamp(16px, 1.5vw, 44px); border-radius: clamp(12px, .9vw, 26px); }
     #screen-comment { top: 3%; right: 3%; width: 40vw; max-width: none; font-size: clamp(18px, 1.6vw, 60px); }
     #caption { width: 40vw; max-width: none; font-size: clamp(16px, 1.4vw, 54px); }
     .viewer-mark { font-size: clamp(16px, 1.15vw, 44px); }

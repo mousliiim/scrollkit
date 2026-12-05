@@ -11,6 +11,7 @@ import reelsIcon from 'lucide-static/icons/circle-play.svg?raw';
 import captionsIcon from 'lucide-static/icons/closed-caption.svg?raw';
 import copyIcon from 'lucide-static/icons/copy.svg?raw';
 import framingIcon from 'lucide-static/icons/crop.svg?raw';
+import shuffleIcon from 'lucide-static/icons/dices.svg?raw';
 import downloadIcon from 'lucide-static/icons/download.svg?raw';
 import likeIcon from 'lucide-static/icons/heart.svg?raw';
 import historyIcon from 'lucide-static/icons/history.svg?raw';
@@ -29,11 +30,13 @@ import floatIcon from 'lucide-static/icons/picture-in-picture-2.svg?raw';
 import playIcon from 'lucide-static/icons/play.svg?raw';
 import powerIcon from 'lucide-static/icons/power.svg?raw';
 import rabbitIcon from 'lucide-static/icons/rabbit.svg?raw';
+import cinemaIcon from 'lucide-static/icons/rectangle-horizontal.svg?raw';
 import refreshIcon from 'lucide-static/icons/refresh-cw.svg?raw';
 import repostIcon from 'lucide-static/icons/repeat-2.svg?raw';
 import resetIcon from 'lucide-static/icons/rotate-ccw.svg?raw';
 import settingsIcon from 'lucide-static/icons/settings.svg?raw';
 import appearanceIcon from 'lucide-static/icons/settings-2.svg?raw';
+import nextIcon from 'lucide-static/icons/skip-forward.svg?raw';
 import phoneIcon from 'lucide-static/icons/smartphone.svg?raw';
 import sunIcon from 'lucide-static/icons/sun.svg?raw';
 import warningIcon from 'lucide-static/icons/triangle-alert.svg?raw';
@@ -90,6 +93,9 @@ const icons = {
   back: backIcon,
   history: historyIcon,
   settings: settingsIcon,
+  next: nextIcon,
+  cinema: cinemaIcon,
+  shuffle: shuffleIcon,
 } as const;
 export type IconName = keyof typeof icons;
 

@@ -7,7 +7,7 @@ must keep, and how each one is verified.
 
 | Data | Where it lives | Notes |
 | --- | --- | --- |
-| Player preferences (`quality`, `auto-next`, `captions`, `pip-size`, `video-fit`, `split`, `theme`, `auto-replies`, `replies-speed`, fullscreen comment settings) | x.com `localStorage`, `scrollkit:*` | Survive reinstalling the extension (the site's storage outlives the extension id). |
+| Player preferences (`quality`, `auto-next`, `captions`, `pip-size`, `video-fit`, `split`, `theme`, `auto-replies`, `replies-speed`, `cinema`, fullscreen comment settings) | x.com `localStorage`, `scrollkit:*` | Survive reinstalling the extension (the site's storage outlives the extension id). |
 | Watch history (`scrollkit:watched[:<account>]`) | x.com `localStorage` + `chrome.storage.local` (`history:watched*`) | 14 days, at most 1600 entries per account. |
 | Language | `chrome.storage.local` (`scrollkit-language`) | Chrome gives each unpacked folder its own extension id and storage: loading ScrollKit from another folder starts from the browser language. |
 | Remote/screen language | relay origin `localStorage` (`scrollkit-language`) | |
@@ -105,7 +105,7 @@ Playwright against the synthetic x.com and an in-process relay) or "manual" when
 | F5 | Discovery: current timeline, Home mixers (TVHomeMixer, MediaTabVideoMixer), related (ImmersiveMedia) | unit feed + e2e (Home mixers) |
 | F6 | Start from a specific post/video (seed by post, poster, source) | unit feed + e2e (exact video from button) |
 | F7 | Topic search (native X search in hidden tab, pagination) | unit feed + e2e (helper-tab search) |
-| F8 | Shuffle | unit feed + e2e remote |
+| F8 | Shuffle (random feed), from the phone or the player header (dice button) | unit feed + e2e remote + e2e player |
 | F9 | Watch history (14 days, per account, skip seen) | unit storage/feed + e2e |
 | F10 | Play/pause, previous/next, ±5 s, wheel scrub | e2e player + remote |
 | F11 | Volume, mute/unmute | e2e player + remote |
@@ -152,7 +152,7 @@ Playwright against the synthetic x.com and an in-process relay) or "manual" when
 | F52 | Phone remote views (Remote, Discover, Replies, Screens) driven by platform capabilities | e2e remote + screenshot suite |
 | F53 | Popup: platform context, mini player action, relay panel (code, addresses, copy, devices), screen instructions | e2e popup + screenshot suite |
 | F55 | Double-click remote launchers (Windows, macOS/Linux): reuse an installed Node.js (PATH, installers, nvm, Volta, Scoop, Homebrew, fnm, asdf) or download it; register `scrollkit://start-remote` and a Start menu shortcut (Windows) so the popup can start the remote; the installer does the same | download + checksum + reuse run on Linux and Windows (`-NoStart`); relay start with `--lan` manual |
-| F56 | Post author and description stay visible above the replies, with "Show more"; explicit "Show/Hide comments (n)" button | screenshot suite + e2e player |
+| F56 | Post text, author, date and X actions under the video (wide windows) or between the video and the panels (narrow), with "Show more"; mentions and hashtags in post and reply text open on X, web links in a new tab; reserved height so the video keeps its size from one post to the next | screenshot suite + e2e player |
 | F57 | Media descriptors from the X adapter (renditions, sizes, codec hints, bitrates, restrictions) | unit relay/protocol |
 | F58 | Opaque media ids, per-screen grants, epochs, expiry; arbitrary URLs refused | unit + integration (engine) + e2e |
 | F59 | Receiver capability detection (canPlayType, MSE, MediaCapabilities, features, display) and negotiation | unit (runtime) + e2e (diagnostics) |
@@ -169,6 +169,8 @@ Playwright against the synthetic x.com and an in-process relay) or "manual" when
 | F70 | Connection Doctor (phone, popup data, screen panel) with local export without secrets | integration + e2e |
 | F71 | QR codes: popup (remote address), screen lobby (screen code) | unit (decode with jsqr) + screenshots |
 | F72 | Optional HTTPS for the local network (`--tls-cert`, `--tls-key`) | unit (tls) |
+| F73 | Side column with Up next / Replies / History tabs (ARIA tabs, arrow keys); Up next lists the loaded next videos of the feed with their source and the autoplay switch | e2e player + watch-layout (focus, replies scroll, transport widths) + screenshot suite |
+| F74 | Cinema mode (`C`), remembered in `scrollkit:cinema`; hidden in narrow windows, the mini player and fullscreen (`C` does nothing there); the settings menu repeats Autoplay while the column is hidden | e2e player |
 
 ## Manual verification still needed
 

@@ -7,10 +7,16 @@
 - **Open the player**: the ScrollKit button on a video starts on that video; the launcher or the popup starts from
   the page you are on.
 - **Navigate**: scroll or use ↑/↓ for the previous or next video. Press `?` for every shortcut.
-- **Replies**: press `R`, then `A` for auto-scroll. The `1×` button next to it sets the scrolling pace. Scrolling the
-  list yourself pauses auto-scroll for a few seconds.
-- **Mini player**: press `P` or **Mini player**. Its size can be changed from the settings (`Z`).
-- **Settings**: the sliders icon opens quality, download, mini player size, autoplay, theme, language and shortcuts.
+- **Random feed**: the dice button in the header replaces the feed with a random mix of videos, like shuffle on the
+  phone remote.
+- **Side column**: three tabs beside the video. **Up next** lists the next videos of the feed (select one to play
+  it) and holds the **Autoplay** switch. **Replies** (`R`): `A` turns on auto-scroll and the `1×` button next to it
+  sets the pace; scrolling the list yourself pauses auto-scroll for a few seconds. **History** (`H`) lists the
+  videos watched in this session.
+- **Cinema mode**: press `C` or the wide rectangle in the controls. The video takes the full width; ScrollKit
+  remembers the choice. The settings menu then repeats the **Autoplay** switch of the hidden column.
+- **Mini player**: press `P` or the mini player button in the controls. Its size can be changed from the settings (`Z`).
+- **Settings**: the gear opens quality, download, mini player size, theme, language and shortcuts.
 
 ## Phone remote
 

@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import { build } from 'esbuild';
 import { test } from 'vitest';
 import { translate } from '../../../packages/i18n/src';
+import { CARD_MARK_CASES } from '../../../tests/support/rich-text-cases';
 import { EN } from '../src/runtime/messages';
 
 // The real ES5 build of the universal runtime (same options as build-boot.mjs): the test also proves it compiles to ES5.
@@ -73,6 +74,19 @@ function element(): Fake {
       this.paused = true;
     },
     focus() {},
+    get firstChild() {
+      return this.childNodes[0] ?? null;
+    },
+    appendChild(node: Fake) {
+      this.childNodes.push(node);
+      this.textContent = this.childNodes.map((child: Fake) => child.textContent).join('');
+      return node;
+    },
+    removeChild(node: Fake) {
+      this.childNodes = this.childNodes.filter((child: Fake) => child !== node);
+      this.textContent = this.childNodes.map((child: Fake) => child.textContent).join('');
+      return node;
+    },
     set innerHTML(html: string) {
       this.childNodes = Array.from(html.matchAll(/<(?:dt|dd)>/g), () => element());
     },
@@ -177,6 +191,7 @@ function setup({ eventStream = false, language = 'fr' } = {}) {
     getElementsByTagName: () => [],
     addEventListener() {},
     createElement: () => element(),
+    createTextNode: (text: string) => ({ textContent: text }),
     body: element(),
     documentElement: element(),
     title: '',
@@ -486,8 +501,8 @@ test('the cards follow the phone’s size and transparency; the post card fades 
   const screen = setup();
   connect(screen, connected(1, { name: 'Creator', text: 'A post', commentSize: 120, commentTransparency: 50 }));
   assert.equal(screen.elements['screen-comment'].style.transform, 'scale(1.2)');
-  assert.equal(screen.elements['screen-comment'].style.backgroundColor, 'rgba(19, 19, 19, 0.5)');
-  assert.equal(screen.elements.caption.style.backgroundColor, 'rgba(19, 19, 19, 0.5)');
+  assert.equal(screen.elements['screen-comment'].style.backgroundColor, 'rgba(16, 16, 16, 0.5)');
+  assert.equal(screen.elements.caption.style.backgroundColor, 'rgba(16, 16, 16, 0.5)');
   assert.ok(!screen.elements.caption.className.includes('is-faded'));
   screen.advance(7100);
   assert.ok(screen.elements.caption.className.includes('is-faded'), 'the post card fades');
@@ -495,6 +510,26 @@ test('the cards follow the phone’s size and transparency; the post card fades 
   for (const poll of screen.pending('GET', '/api/screen/status'))
     poll.respond(200, connected(2, { id: 'MEDIA_bcdefa23', key: '456:0', name: 'Other', text: 'Next post' }));
   assert.ok(!screen.elements.caption.className.includes('is-faded'));
+});
+
+test('mentions and hashtags of the cards are bold text, never markup from the post', () => {
+  const screen = setup();
+  connect(screen, connected(1, { name: 'Creator', text: '@ridge_line <b>hi</b> mail@example.com #dawn' }));
+  const text = screen.elements.text;
+  assert.equal(text.textContent, '@ridge_line <b>hi</b> mail@example.com #dawn');
+  const marks = text.childNodes.filter((node: Fake) => node.className === 'mention').map((node: Fake) => node.textContent);
+  assert.deepEqual(marks, ['@ridge_line', '#dawn']);
+});
+
+test('the cards mark the same mentions and hashtags as the player (French, Unicode, links first)', () => {
+  for (const { text, marks } of CARD_MARK_CASES) {
+    const screen = setup();
+    connect(screen, connected(1, { name: 'Creator', text }));
+    const node = screen.elements.text;
+    assert.equal(node.textContent, text);
+    const found = node.childNodes.filter((child: Fake) => child.className === 'mention').map((child: Fake) => child.textContent);
+    assert.deepEqual(found, marks, text);
+  }
 });
 
 test('sound follows the relay route: here when this screen owns it, muted when another screen does', () => {

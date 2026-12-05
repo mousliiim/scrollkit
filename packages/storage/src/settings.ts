@@ -19,6 +19,7 @@ export type SettingName =
   | 'fullscreen-comment-size'
   | 'fullscreen-comment-transparency'
   | 'fullscreen-comment-speed'
+  | 'cinema'
   | `watched${string}`;
 
 /** The subset of the Web Storage API the settings need (injectable for tests). */

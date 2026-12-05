@@ -42,7 +42,7 @@ function applyCardSettings(caption: HTMLElement, comment: HTMLElement, media: Ov
   var size = typeof media.commentSize === 'number' && isFinite(media.commentSize) ? media.commentSize : 100;
   var transparency =
     typeof media.commentTransparency === 'number' && isFinite(media.commentTransparency) ? media.commentTransparency : 30;
-  var background = 'rgba(19, 19, 19, ' + Math.max(0.1, Math.min(1, 1 - transparency / 100)) + ')';
+  var background = 'rgba(16, 16, 16, ' + Math.max(0.1, Math.min(1, 1 - transparency / 100)) + ')';
   caption.style.backgroundColor = background;
   comment.style.backgroundColor = background;
   setTransform(comment, size === 100 ? '' : 'scale(' + Math.max(0.5, Math.min(1.4, size / 100)) + ')');
@@ -56,6 +56,52 @@ function element(id: string): HTMLElement {
 
 export function write(node: HTMLElement, value: string): void {
   if (node.textContent !== value) node.textContent = value;
+}
+
+/**
+ * Characters that continue a word: everything but spaces, ASCII punctuation (except `_`), Latin-1 symbols, general
+ * and CJK punctuation, symbols and dingbats, and astral characters (emoji). ES5 has no `\p{L}`: this approximates
+ * the player's Unicode rule closely enough for hashtags in any script.
+ */
+var WORD_CLASS =
+  '[^\\s!-/:-@\\[-^`{-~\\u00A0-\\u00BF\\u00D7\\u00F7\\u2000-\\u206F\\u2190-\\u2BFF\\u2E00-\\u2E7F\\u3000-\\u303F\\uD800-\\uDFFF\\uFF00-\\uFF0F\\uFF1A-\\uFF20]';
+var WORD = new RegExp(WORD_CLASS);
+/** Same tokens as the player's rich text: web links first (left as they are), X handles, hashtags with a letter. */
+var RICH = new RegExp(
+  'https?://[^\\s<>"]+[^\\s<>".,;:!?)\\]\'\\u2019]|@[A-Za-z0-9_]{1,15}(?![A-Za-z0-9_])|#' + WORD_CLASS + '+',
+  'g',
+);
+
+function marked(value: string, start: number, token: string): boolean {
+  var first = token.charAt(0);
+  if (first !== '@' && first !== '#') return false;
+  var before = start ? value.charAt(start - 1) : '';
+  if (before && (WORD.test(before) || before === (first === '@' ? '@' : '&'))) return false;
+  if (first === '@') return !WORD.test(value.charAt(start + token.length));
+  // A hashtag needs a letter: `#1` and `#2026` are not hashtags.
+  return /[^0-9_]/.test(token.slice(1));
+}
+
+/** Same as `write`, with @mentions and #hashtags in bold (text nodes and <b> only, never markup from the post). */
+export function writeRich(node: HTMLElement, value: string): void {
+  if (node.textContent === value) return;
+  while (node.firstChild) node.removeChild(node.firstChild);
+  RICH.lastIndex = 0;
+  var last = 0;
+  var match = RICH.exec(value);
+  while (match) {
+    var start = match.index;
+    if (marked(value, start, match[0])) {
+      if (start > last) node.appendChild(document.createTextNode(value.slice(last, start)));
+      var mark = document.createElement('b');
+      mark.className = 'mention';
+      mark.appendChild(document.createTextNode(match[0]));
+      node.appendChild(mark);
+      last = start + match[0].length;
+    }
+    match = RICH.exec(value);
+  }
+  if (last < value.length) node.appendChild(document.createTextNode(value.slice(last)));
 }
 
 /** Compact counts ("1.2K") where Intl supports it, plain numbers otherwise. */
@@ -156,7 +202,7 @@ export function createOverlays() {
     write(commentName, value.name || (value.author ? '@' + value.author : 'X'));
     write(commentHandle, value.name && value.author ? '@' + value.author : '');
     write(commentLetter, (value.name || value.author || 'X').charAt(0).toUpperCase());
-    write(commentText, value.text || '');
+    writeRich(commentText, value.text || '');
     setAvatar(commentAvatar, value.avatar);
     showDate(commentTime, value.date);
     showStats(commentStats, 'data-comment-stat', value);
@@ -180,7 +226,7 @@ export function createOverlays() {
       write(author, media.name && media.author ? '@' + media.author : '');
       write(initial, (media.name || media.author || 'X').charAt(0).toUpperCase());
       text.hidden = !media.text;
-      write(text, media.text || '');
+      writeRich(text, media.text || '');
       setAvatar(avatar, media.avatar);
       showDate(captionTime, media.date);
       showStats(captionStats, 'data-caption-stat', media);

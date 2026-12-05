@@ -61,11 +61,23 @@ const desktopState = () =>
     paused: video.paused,
   }));
 const command = (name: string) => phone.locator(`button[data-command="${name}"]`);
+/** Enough replies to scroll the desktop list from the phone. */
+const THREAD = [
+  ...REPLIES,
+  ...Array.from({ length: 22 }, (_, index) => ({
+    id: String(5100 + index),
+    handle: `viewer_${index}`,
+    name: `Viewer ${index}`,
+    text: `Fixture reply ${index}, long enough to wrap on two lines in the side column of the desktop player.`,
+  })),
+];
+const scrollOf = (panel: string) =>
+  desktop.locator(`#scrollkit-player ${panel} .thread-scroll`).evaluate(element => Math.round(element.scrollTop));
 
 test.beforeAll(async () => {
   relay = await startRelay();
   session = await launchExtension();
-  site = await installXSite(session.context);
+  site = await installXSite(session.context, { replies: THREAD });
   desktop = await session.context.newPage();
   await desktop.goto('https://x.com/home');
   await desktop.locator('.scrollkit-on-video').first().click({ force: true });
@@ -147,6 +159,19 @@ test('the display dialog changes framing and the comments dialog lists replies',
   await expect(phone.locator('#phone-comments')).toContainText(REPLIES[0].text);
   await phone.locator('#tab-remote').click();
   await expect(phone.locator('#view-replies')).toBeHidden();
+});
+
+test('the phone scroll buttons move the replies list of the desktop player', async () => {
+  await expect(desktop.locator('#scrollkit-player #thread .reply-list li')).toHaveCount(THREAD.length);
+  await phone.locator('#tab-replies').click();
+  await command('replies-down').click();
+  await expect.poll(() => scrollOf('#thread')).toBeGreaterThan(40);
+  const lowered = await scrollOf('#thread');
+  await command('replies-up').click();
+  await expect.poll(() => scrollOf('#thread')).toBeLessThan(lowered);
+  // The other panels of the column keep their own scroll position.
+  expect(await scrollOf('#up-next')).toBe(0);
+  await phone.locator('#tab-remote').click();
 });
 
 test('a post action from the phone is applied on X and reported back', async () => {

@@ -18,11 +18,11 @@ page.
 
 | Group | Tokens |
 | --- | --- |
-| Palette | `background #0B0B0B`, `surface #131313`, `surface-elevated #181818`, `control #1D1D1D`, `border #2D2D2D`, `text #EDEDEB`, `text-secondary #A5A5A5`, `text-muted #909090`, `action #EDEDEB` on `action-text #111111` (light theme in the same file) |
-| Semantic | `success`, `danger`, `warning`, `like`, `repost`, `bookmark`, `speed-slow`, `speed-fast` |
+| Palette | `background #0F0F0F`, `surface #161616`, `surface-elevated #1C1C1C` (menus), `control #1F1F1F`, `control-hover` / `selected #272727`, `border #2B2B2B`, `text #F1F1F1`, `text-secondary #ABABAB`, `text-muted #8F8F8F`, `action #F1F1F1` on `action-text #0F0F0F` (light theme in the same file) |
+| Semantic | `success`, `danger`, `warning`, `like`, `repost`, `bookmark` (X's own pink, green and blue, only for a post's real state on X), `speed-slow`, `speed-fast` |
 | Video | `video`, `video-bar`, `video-border`, `video-text`, `video-muted`, `video-track` — dark in every theme |
 | Type | `font` (Inter when installed, then the system UI font), `font-mono`, sizes `text-xs`…`text-xl`, weights |
-| Geometry | radii `xs`…`xl`, `pill`; spacing `space-1`…`space-8`; control heights; `touch` (44px) |
+| Geometry | radii `xs`…`xl`, `control` (6px), `badge` (4px), `pill`; spacing `space-1`…`space-8`; `gutter` (24px page margin); control heights; `touch` (44px); icons `icon-sm`/`md`/`lg` (16/18/20px) |
 | Motion | `ease`, `duration-fast/duration/duration-slow` (0 ms with `prefers-reduced-motion`) |
 | Layers | `z-overlay`, `z-controls`, `z-popover`, `z-toast` |
 
@@ -37,15 +37,26 @@ No web font is shipped: Inter is used when it is installed, otherwise the platfo
 | Surface | Implementation | Notes |
 | --- | --- | --- |
 | Popup | React (`apps/extension/src/entrypoints/popup`) | Primary white action, rows for mini player / mobile remote / external screen; each relay row opens its own page with a back bar, so the popup never scrolls (Chrome caps it at 600px) |
-| Player and mini player | Vanilla TypeScript in a Shadow DOM (`apps/extension/src/player-view`) | Updated at media rate and moved into Document Picture-in-Picture; markup helpers in `markup.ts` |
+| Player and mini player | Vanilla TypeScript in a Shadow DOM (`apps/extension/src/player-view`) | Updated at media rate and moved into Document Picture-in-Picture; markup helpers in `markup.ts`. Wide: flat header, stage with its transport, post under the stage, side column with Up next / Replies / History tabs. Narrow and mini player: the same regions stacked, the panel area collapsible |
 | Popovers | `packages/ui/src/overlays.ts` (Floating UI) | Settings, speed, quality, mini player size, auto-scroll speed, shortcuts, profile card |
 | Press and hold | `packages/ui/src/hold.ts` | ½× / 2× hold on desktop and phone; releases on pointerup, pointercancel, blur and focus loss |
 | Phone remote | React + Zustand (`apps/remote`) | Bottom tab bar, cards, native `<dialog>` as bottom sheet |
 | External screen | Vanilla + ES5 bootstrap (`apps/screen`) | Large type, high-contrast overlays, TV-safe CSS |
 | Icons | Lucide (`lucide-static`) through `packages/ui/src/icons.ts`; `LucideIcon` for React | No emoji as functional icons |
 
-Interactive states: hover, active, `aria-pressed`/`aria-expanded` (selected), `:focus-visible` outline using
-`--sk-focus`, disabled (opacity), busy (`aria-busy`). Touch targets are at least 44px on the phone remote.
+Flat by default: regions are separated by spacing, then by a hairline (`border-subtle`) only when needed. Graphite
+fills are kept for hover, selection, menus, grouped actions and the video transport.
+
+Shapes: slightly rounded rectangles, never capsules. Compact controls (transport, toolbar buttons, menu rows) use
+`radius-control`; 36–44px buttons, list rows and thumbnails `radius-md`; the video stage and menus `radius-lg`;
+small labels (`Author`, counts) `radius-badge`. Icon-only buttons are squares. Circles stay for avatars, status dots,
+switch thumbs and slider handles; pills only for switch tracks. Tabs are underlined; switches carry their state by
+position and track, not color alone. Read-only counts (reply likes) are plain text with an icon, never buttons.
+
+Interactive states change the fill only, never the size: hover (`control-hover`, `video-control-hover` on the
+transport), pressed (`control-active`), selected (`aria-pressed`/`aria-expanded`), `:focus-visible` outline using
+`--sk-focus` (light on the video in both themes), disabled (opacity), busy (`aria-busy`). Transitions use
+`duration-fast` and stop with reduced motion. Touch targets are at least 44px on the phone remote.
 
 ## Brand assets
 

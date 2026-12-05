@@ -55,11 +55,14 @@ test('the launcher opens the vertical player on a playing video with its post', 
   await expect.poll(async () => (await videoState()).time, { timeout: 15_000 }).toBeGreaterThan(0.2);
   const author = await page.locator('#scrollkit-player .post .author').textContent();
   expect(ALL_NAMES).toContain(author);
+  // Wide window: the post sits under the stage, the side column (Up next, Replies, History) beside both.
   const stage = await player().locator('#video-stage').boundingBox();
   const post = await player().locator('.post-bar').boundingBox();
+  const side = await player().locator('.side').boundingBox();
   expect(stage).not.toBeNull();
   expect(post).not.toBeNull();
-  expect(post?.x ?? 0).toBeGreaterThanOrEqual((stage?.x ?? 0) + (stage?.width ?? 0));
+  expect(post?.y ?? 0).toBeGreaterThanOrEqual((stage?.y ?? 0) + (stage?.height ?? 0));
+  expect(side?.x ?? 0).toBeGreaterThanOrEqual((stage?.x ?? 0) + (stage?.width ?? 0));
   // Home mixers are requested to fill the feed.
   await expect.poll(() => site.requests.some(request => request.name === 'TVHomeMixer')).toBe(true);
 });
@@ -107,13 +110,56 @@ test('keyboard shortcuts drive playback, speed, framing, theme and help', async 
 });
 
 test('preferences are stored under the scrollkit: keys', async () => {
-  await page.locator('#scrollkit-player [data-menu="appearance"]').click();
-  await page.locator('#scrollkit-player [data-action="auto-next"]').click();
-  await expect(page.locator('#scrollkit-player [data-action="auto-next"]')).toHaveAttribute('aria-pressed', 'true');
+  // Autoplay lives in the "Up next" tab of the side column.
+  await page.locator('#scrollkit-player .panel-tab[data-action="up-next"]').click();
+  await expect(page.locator('#scrollkit-player .up-next')).toBeVisible();
+  const autoplay = player().locator('.up-next [data-action="auto-next"]');
+  await autoplay.click();
+  await expect(autoplay).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => localStorage.getItem('scrollkit:auto-next'))).toBe('true');
-  await page.locator('#scrollkit-player [data-action="auto-next"]').click();
+  await autoplay.click();
   expect(await page.evaluate(() => localStorage.getItem('scrollkit:auto-next'))).toBe('false');
+  // Cinema mode gives the stage the full width and is remembered.
+  const width = (await player().locator('#video-stage').boundingBox())?.width ?? 0;
+  await page.keyboard.press('c');
+  await expect(player()).toHaveAttribute('data-cinema', '');
+  await expect(player().locator('.side')).toBeHidden();
+  expect((await player().locator('#video-stage').boundingBox())?.width ?? 0).toBeGreaterThan(width);
+  expect(await page.evaluate(() => localStorage.getItem('scrollkit:cinema'))).toBe('true');
+  // The column is hidden: the settings menu repeats Autoplay, with the same state.
+  await player().locator('[data-menu="appearance"]').click();
+  const repeated = player().locator('#menu-appearance [data-action="auto-next"]');
+  await expect(repeated).toBeVisible();
+  await repeated.click();
+  await expect(autoplay).toHaveAttribute('aria-pressed', 'true');
+  await expect(repeated).toHaveAttribute('aria-pressed', 'true');
+  await repeated.click();
+  await expect(autoplay).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('Escape');
+  await page.keyboard.press('c');
+  await expect(player().locator('#menu-appearance [data-action="auto-next"]')).toBeHidden();
+  await expect(player()).not.toHaveAttribute('data-cinema', '');
+  // The replies tab opens the conversation again for the next scenarios.
+  await page.locator('#scrollkit-player .panel-tab[data-action="replies"]').click();
+});
+
+test('up next lists the following videos of the feed and plays one', async () => {
+  await page.locator('#scrollkit-player .panel-tab[data-action="up-next"]').click();
+  const items = player().locator('.up-next-item');
+  await expect(items.first()).toBeVisible();
+  const first = Number(await activeIndex());
+  const target = await items.nth(1).getAttribute('data-value');
+  await items.nth(1).click();
+  await expect.poll(activeIndex).toBe(String(first + 2));
+  expect(await player().locator('.up-next-item').first().getAttribute('data-value')).not.toBe(target);
+  // Arrow keys move between tabs without seeking.
+  await player().locator('.panel-tab[data-action="up-next"]').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(player().locator('.panel-tab[data-action="replies"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(player().locator('.thread')).toBeVisible();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(activeIndex).toBe(String(first));
 });
 
 test('the speed flyout holds a temporary rate and returns to the chosen one', async () => {
@@ -155,7 +201,7 @@ test('the history lists the videos of the session and plays one again', async ()
   await page.keyboard.press('h');
   const history = page.locator('#scrollkit-player .history');
   await expect(history).toBeVisible();
-  await expect(page.locator('#scrollkit-player .panel-tab[data-action="history"]')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#scrollkit-player .panel-tab[data-action="history"]')).toHaveAttribute('aria-selected', 'true');
   const items = history.locator('.history-item');
   expect(await items.count()).toBeGreaterThanOrEqual(2);
   await expect(items.first()).toHaveAttribute('aria-current', 'true');
@@ -174,6 +220,17 @@ test('the history lists the videos of the session and plays one again', async ()
   await expect(page.locator('#scrollkit-player .thread')).toBeVisible();
   await page.keyboard.press('r');
   await expect(page.locator('#scrollkit-player .thread')).toBeHidden();
+});
+
+test('the random feed button starts a shuffled feed from the player, like the phone remote', async () => {
+  const shuffle = player().locator('.top [data-action="shuffle"]');
+  await expect(shuffle).toBeVisible();
+  await expect(shuffle).toHaveAttribute('aria-label', 'Start a random feed');
+  await shuffle.click();
+  await page.locator('#scrollkit-player .panel-tab[data-action="up-next"]').click();
+  await expect(player().locator('.up-next-origin')).toHaveText('Random feed · X');
+  await expect.poll(() => player().locator('.post .author').textContent()).toMatch(new RegExp(ALL_NAMES.join('|')));
+  await expect(activeVideo()).toBeAttached();
 });
 
 test('closing returns focus to the launcher and pauses nothing on the page afterwards', async () => {

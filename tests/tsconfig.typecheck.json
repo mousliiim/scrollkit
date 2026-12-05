@@ -10,6 +10,7 @@
     "../packages/*/test",
     "../packages/adapters/*/test",
     "../apps/*/test",
+    "../packages/ui/src/assets.d.ts",
     "integration",
     "e2e",
     "screenshots",

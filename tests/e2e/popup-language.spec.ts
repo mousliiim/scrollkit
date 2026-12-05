@@ -42,12 +42,24 @@ test('choosing French in the popup translates the open player', async () => {
   await x.locator('.scrollkit-on-video').first().click({ force: true });
   const close = x.locator('#scrollkit-player button[data-action="close"]');
   await expect(close).toHaveAttribute('title', 'Back to feed (Esc)');
+  // The publication date of the video already shown follows the language too.
+  const postDate = x.locator('#scrollkit-player .post-date');
+  await expect(postDate).toHaveAttribute('datetime', /.+/);
+  const formatted = (locale: string) =>
+    postDate.evaluate(
+      (element: HTMLTimeElement, code) =>
+        new Intl.DateTimeFormat(code, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(element.dateTime)),
+      locale,
+    );
+  await expect(postDate).toHaveText(await formatted('en'));
 
   const popup = await session.context.newPage();
   await popup.goto(`chrome-extension://${session.extensionId}/popup.html`);
   await popup.locator('.language-select').selectOption('fr');
   await expect(popup.locator('footer')).toContainText('Raccourcis du lecteur');
   await expect(close).toHaveAttribute('title', 'Retour au fil (Échap)');
+  await expect(postDate).toHaveText(await formatted('fr'));
+  expect(await formatted('fr')).not.toBe(await formatted('en'));
   await expect(x.locator('#scrollkit-launcher')).toHaveAttribute('aria-label', 'Ouvrir ScrollKit');
   expect(await session.worker.evaluate(() => chrome.storage.local.get('scrollkit-language'))).toEqual({
     'scrollkit-language': 'fr',
@@ -55,6 +67,7 @@ test('choosing French in the popup translates the open player', async () => {
 
   await popup.locator('.language-select').selectOption('en');
   await expect(close).toHaveAttribute('title', 'Back to feed (Esc)');
+  await expect(postDate).toHaveText(await formatted('en'));
   await popup.close();
   await x.close();
 });

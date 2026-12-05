@@ -1,6 +1,10 @@
 /**
  * Markup of the player Shadow DOM. Kept as a template string: it is parsed once per page, then the view
  * updates nodes in place. Every interpolation is a constant (icons, catalog phrases, data URLs).
+ *
+ * Layout (wide window): flat header · video stage with its transport · the post under the stage ·
+ * a stable side column with three tabs (Up next, Replies, History). Narrow windows and the mini player
+ * stack the same regions; see player.css.
  */
 import { icon } from '@scrollkit/ui';
 import { button, choice, menu, menuButton, SHORTCUTS } from './markup';
@@ -15,6 +19,13 @@ export interface PlayerBrand {
   markLight: string;
 }
 
+/** Flat on/off switch: position, track and label carry the state, not color alone. */
+const toggle = (action: string, label: string, title: string) =>
+  `<button type="button" class="button switch" data-action="${action}" aria-pressed="false" title="${title}" aria-label="${title}"><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">${label}</span></button>`;
+
+const tab = (name: string, panel: string, label: string, title: string, extra = '') =>
+  `<button type="button" role="tab" class="panel-tab" id="tab-${panel}" data-action="${name}" aria-controls="${panel}" aria-selected="false" tabindex="-1" title="${title}" aria-label="${title}"><span class="tab-label">${label}</span>${extra}</button>`;
+
 export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
   return `
     <div class="shell" role="dialog" aria-label="ScrollKit" tabindex="-1">
@@ -28,14 +39,9 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
           <span class="top-divider" aria-hidden="true"></span>
           <button type="button" class="button back" data-action="close" title="Back to feed (Esc)" aria-label="Back to feed (Esc)">${icon('back')}<span>Back to feed</span></button>
         </div>
-        <nav class="panel-tabs" aria-label="Panels">
-          <button type="button" class="button panel-tab replies-toggle" data-action="replies" title="Show replies (R)" aria-label="Show replies (R)">${icon('replies')}<span class="replies-label">Replies</span><span class="replies-count" hidden></span></button>
-          <button type="button" class="button panel-tab" data-action="history" aria-expanded="false" aria-controls="history" title="History" aria-label="History">${icon('history')}<span>History</span></button>
-        </nav>
         <div class="tools">
-          ${button('float', 'Open floating player', 'Mini player')}
-          <span class="top-divider" aria-hidden="true"></span>
-          ${menuButton('remote', 'Phone remote', `${icon('phone')}<span class="remote-dot" data-state="off"></span>`)}
+          ${button('shuffle', 'Start a random feed', 'Random feed')}
+          ${menuButton('remote', 'Phone remote and screens', `${icon('phone')}<span class="remote-dot" data-state="off"></span><span class="remote-screen-chip" hidden>${icon('cast')}<span>External screen</span></span>`)}
           ${menuButton('appearance', 'Player settings', icon('settings'))}
         </div>
       </header>
@@ -87,15 +93,18 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
             </div>
             <div class="control-row">
               ${button('play', 'Play (Space)')}
+              <button type="button" class="button" data-action="down" data-role="next" title="Next video (↓)" aria-label="Next video (↓)">${icon('next')}</button>
               <div class="sound">${button('volume', 'Mute (M)')}<input class="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume"></div>
-              <span class="time">0:00 / 0:00</span>
-              ${menuButton('speed', 'Playback speed', '<span>1×</span>')}
+              <span class="time"><span class="time-current">0:00</span><span class="time-total"> / 0:00</span></span>
               <span class="control-spacer"></span>
               ${button('captions', 'Subtitles')}
+              ${menuButton('speed', 'Playback speed', '<span>1×</span>')}
               ${button('fullscreen-comments', 'Show on-screen comments', 'On-screen comments')}
               ${button('fullscreen-comments-pause', 'Pause on-screen comments', 'Pause comments')}
               ${button('framing', 'Fill video frame (V)', 'Fit')}
-              ${button('fullscreen', 'Fullscreen')}
+              ${button('cinema', 'Cinema mode (C)', 'Cinema')}
+              ${button('float', 'Open floating player')}
+              ${button('fullscreen', 'Fullscreen (F)')}
             </div>
           </div>
           ${menu('speed', 'Playback speed', speedPanel)}
@@ -103,61 +112,84 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
         </div>
         </section>
         <div class="split" role="separator" aria-label="Video and replies split" aria-controls="video-stage" aria-orientation="horizontal" aria-valuemin="24" aria-valuemax="72" aria-valuenow="40" tabindex="0"></div>
-        <div class="details-column">
         <section class="post-bar" aria-labelledby="post-title" hidden>
-          <header class="panel-header"><h2 id="post-title">Post</h2></header>
+          <h2 id="post-title" class="visually-hidden">Post</h2>
           <div class="post">
-            <div class="post-avatar" aria-hidden="true"></div>
-            <div class="post-body">
-              <div class="post-identity"><a class="author" target="_blank" rel="noopener"></a><span class="post-meta"><span class="post-handle"></span><time class="post-date"></time></span></div>
-              <p class="caption"></p>
+            <div class="post-text">
+              <p class="caption" dir="auto"></p>
               <button type="button" class="caption-more" aria-expanded="false" hidden>Show more</button>
             </div>
-          </div>
-          <div class="engagement" aria-label="Post actions">
-            ${button('like', 'Like', 'Like')}
-            ${button('repost', 'Repost', 'Repost')}
-            ${button('bookmark', 'Bookmark', 'Save')}
-            ${button('share', 'Copy post link', 'Share')}
-            <a class="button external" target="_blank" rel="noopener" title="Open post on X" aria-label="Open post on X">${icon('external')}</a>
+            <div class="post-row">
+              <div class="post-author">
+                <div class="post-avatar" aria-hidden="true"></div>
+                <div class="post-identity"><a class="author" target="_blank" rel="noopener"></a><span class="post-meta"><span class="post-handle"></span><time class="post-date"></time></span></div>
+              </div>
+              <div class="engagement" aria-label="Post actions">
+                <div class="engagement-group">
+                  ${button('like', 'Like', 'Like')}
+                  ${button('repost', 'Repost', 'Repost')}
+                  ${button('bookmark', 'Bookmark', 'Bookmark')}
+                  ${button('share', 'Copy post link', 'Share')}
+                </div>
+                <a class="button external" target="_blank" rel="noopener" title="Open post on X" aria-label="Open post on X"><span>Open on X</span>${icon('external')}</a>
+              </div>
+            </div>
           </div>
         </section>
-        <section class="thread side-panel" id="thread" aria-labelledby="thread-title" hidden>
-          <header class="thread-header panel-header">
-            <div class="thread-title"><h2 id="thread-title">Replies</h2><span class="thread-count" hidden></span><span class="thread-author"></span></div>
-            <div class="thread-actions">
-              <button type="button" class="button switch" data-action="auto" aria-pressed="false" title="Auto-scroll replies (A)" aria-label="Auto-scroll replies (A)"><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span>Auto-scroll</span></button>
-              ${menuButton('replies-speed', 'Auto-scroll speed', `<span class="replies-speed-label">1×</span>`)}
+        <aside class="side" aria-label="Up next, replies and history">
+          <div class="side-tabs">
+            <div class="tab-list" role="tablist" aria-label="Panels">
+              ${tab('up-next', 'up-next', 'Up next', 'Up next')}
+              ${tab('replies', 'thread', 'Replies', 'Replies (R)', '<span class="replies-count" hidden></span>')}
+              ${tab('history', 'history', 'History', 'History (H)')}
+            </div>
+            <button type="button" class="button side-collapse" data-action="collapse-panel" aria-expanded="false" title="Hide panel" aria-label="Hide panel">${icon('down')}</button>
+          </div>
+          <section class="up-next side-panel" id="up-next" role="tabpanel" aria-labelledby="tab-up-next">
+            <header class="panel-header">
+              <p class="up-next-source"><strong>Feed</strong><span class="up-next-origin"></span></p>
+              ${toggle('auto-next', 'Autoplay', 'Play the next video when this one ends')}
+            </header>
+            <div class="thread-scroll" role="region" aria-label="Next videos in this feed" tabindex="0">
+              <ol class="up-next-list"></ol>
+              <p class="thread-status up-next-empty" role="status">The next videos of this feed appear here.</p>
+            </div>
+          </section>
+          <section class="thread side-panel" id="thread" role="tabpanel" aria-labelledby="tab-thread" hidden>
+            <header class="thread-header panel-header">
+              <div class="thread-actions">
+                ${toggle('auto', 'Auto-scroll', 'Auto-scroll replies (A)')}
+                ${menuButton('replies-speed', 'Auto-scroll speed', `<span class="replies-speed-label">1×</span>${icon('down')}`)}
+              </div>
               <a class="button thread-open" target="_blank" rel="noopener" title="Open conversation on X" aria-label="Open conversation on X">${icon('external')}</a>
-              <button type="button" class="button" data-action="hide-replies" title="Close replies (Esc)" aria-label="Close replies (Esc)">${icon('close')}</button>
+            </header>
+            <div class="thread-scroll" role="region" aria-label="Replies list" tabindex="0">
+              <ul class="reply-list"></ul>
+              <p class="thread-status" role="status" hidden></p>
+              <button type="button" class="button more" data-action="more" hidden></button>
             </div>
-          </header>
-          <div class="thread-scroll" role="region" aria-label="Replies list" tabindex="0">
-            <ul class="reply-list"></ul>
-            <p class="thread-status" role="status" hidden></p>
-            <button type="button" class="button more" data-action="more" hidden></button>
-          </div>
-          <a class="button thread-link" target="_blank" rel="noopener"><span>Open on X</span>${icon('external')}</a>
-        </section>
-        <section class="history side-panel" id="history" aria-labelledby="history-title" hidden>
-          <header class="panel-header">
-            <div class="history-title"><h2 id="history-title">History</h2><span class="thread-author">Watched in this session</span></div>
-            <div class="thread-actions">
-              <span class="thread-count history-count" hidden></span>
-              <button type="button" class="button" data-action="history" title="Close history (Esc)" aria-label="Close history (Esc)">${icon('close')}</button>
+            <a class="thread-link" target="_blank" rel="noopener"><span>Read on X</span>${icon('external')}</a>
+          </section>
+          <section class="history side-panel" id="history" role="tabpanel" aria-labelledby="tab-history" hidden>
+            <header class="panel-header">
+              <p class="history-subtitle">Watched in this session</p>
+              <span class="history-count" hidden></span>
+            </header>
+            <div class="thread-scroll" role="region" aria-label="Videos watched in this session" tabindex="0">
+              <ol class="history-list"></ol>
+              <p class="thread-status history-empty" role="status">Videos you watch appear here.</p>
             </div>
-          </header>
-          <div class="thread-scroll" role="region" aria-label="Videos watched in this session" tabindex="0">
-            <ol class="history-list"></ol>
-            <p class="thread-status history-empty" role="status">Videos you watch appear here.</p>
-          </div>
-        </section>
-        </div>
+          </section>
+        </aside>
       </main>
       ${menu(
         'remote',
-        'Phone remote',
-        `<p class="remote-status"><span class="remote-dot" data-state="off"></span><span class="remote-line">Off</span></p><p class="remote-screen" hidden>External screen connected</p><p class="remote-help">Use the ScrollKit button in the Chrome toolbar to turn on the phone remote and add screens.</p>`,
+        'Phone remote and screens',
+        `<dl class="device-list">
+          <div class="device-row"><dt>${icon('phone')}<span>Phone remote</span></dt><dd><span class="remote-dot" data-state="off"></span><span class="remote-line">Off</span></dd></div>
+          <div class="device-row"><dt>${icon('cast')}<span>External screen</span></dt><dd><span class="screen-dot" data-state="off"></span><span class="remote-screen">None</span></dd></div>
+        </dl>
+        <p class="remote-help">Use the ScrollKit button in the Chrome toolbar to turn on the phone remote and add screens.</p>`,
       )}
       ${menu('quality', 'Video quality', '<div class="quality-options"></div>')}
       ${menu(
@@ -172,7 +204,7 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
         ${menuButton('quality', 'Video quality', `${icon('quality')}<span>Video quality</span><small class="quality-label">Auto</small>`)}
         ${button('download', 'Download video', 'Download video')}
         ${menuButton('size', 'Mini player size and framing', `${icon('size')}<span>Mini player size</span>`)}
-        <button type="button" class="choice" data-action="auto-next" aria-pressed="false">${icon('auto')}<span>Play next video automatically</span>${icon('check')}</button>
+        <button type="button" class="choice settings-auto-next" data-action="auto-next" aria-pressed="false">${icon('auto')}<span>Autoplay</span>${icon('check')}</button>
         <p class="flyout-heading flyout-section">Appearance</p>
         ${choice('theme', 'system', 'System', 'system')}
         ${choice('theme', 'light', 'Light', 'sun')}

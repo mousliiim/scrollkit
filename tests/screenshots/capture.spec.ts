@@ -88,7 +88,15 @@ const MIXER: Tweet[] = [
 ];
 const REPLIES: Reply[] = [
   { id: '6001', handle: 'mira_lens', name: 'Mira Lens', text: 'The way the haze sits between the layers is perfect.', likes: 54 },
-  { id: '6002', handle: 'jonas.k', name: 'Jonas K', text: 'Is this a single take? The pan is so smooth.', likes: 21 },
+  { id: '6002', handle: 'jonas_k', name: 'Jonas K', text: 'Is this a single take? The pan is so smooth.', likes: 21 },
+  {
+    id: '6009',
+    handle: 'ridgeline',
+    name: 'Ridgeline Studio',
+    text: '@jonas_k Single take, handheld. Stabilized lightly in post.',
+    likes: 46,
+    parent: '6002',
+  },
   { id: '6003', handle: 'atlas_walks', name: 'Atlas Walks', text: 'Saved for my wallpaper rotation.', likes: 12 },
   {
     id: '6004',
@@ -165,8 +173,8 @@ const activeVideo = (page: Page) => page.locator('#scrollkit-player .frame.is-ac
 /** Opens or closes the replies panel, whatever its current state. */
 async function replies(page: Page, open: boolean): Promise<void> {
   const button = page.locator('#scrollkit-player [data-action="replies"]');
-  if ((await button.getAttribute('aria-expanded')) !== String(open)) await page.keyboard.press('r');
-  await expect(button).toHaveAttribute('aria-expanded', String(open));
+  if ((await button.getAttribute('aria-selected')) !== String(open)) await page.keyboard.press('r');
+  await expect(button).toHaveAttribute('aria-selected', String(open));
   if (open) await expect(page.locator('#scrollkit-player .reply-list li').first()).toBeVisible();
 }
 

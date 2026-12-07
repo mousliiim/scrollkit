@@ -5,6 +5,7 @@
  */
 
 import {
+  createAboutSource,
   createReplySource,
   type Feed,
   type FeedSession,
@@ -42,11 +43,16 @@ import {
 } from '@scrollkit/protocol';
 import { readFlag, readSetting, saveSetting } from '@scrollkit/storage';
 import { browser } from 'wxt/browser';
+import { translatedCaptions } from '../player-view/caption-translate';
 import { createPlayerView, type PlayerView } from '../player-view/player';
 import { REPLIES_SPEEDS } from '../player-view/template';
+import { createTranslator, setTranslationTarget } from '../player-view/translate';
 import { saveLanguage } from './language';
 import { mountLaunchers, postSeed } from './launcher';
 import { createRemoteRelay } from './remote-relay';
+
+/** Where accounts are based ("About this account"), by handle: `chrome.storage.local`, two weeks. */
+const ACCOUNT_ABOUT_KEY = 'scrollkit-account-about';
 
 const THEMES = new Set(['system', 'light', 'dark']);
 /** A momentary speed requested by a phone expires unless the phone keeps holding. */
@@ -173,62 +179,89 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     if (target >= 0) deck.step(target - deck.index());
   }
 
-  const view: PlayerView = createPlayerView({
-    play: () => deck.togglePlay(),
-    volume: () => deck.toggleMute(),
-    setVolume: value => deck.setVolume(value),
-    seek: time => deck.seek(time),
-    scrub: time => deck.scrub(time),
-    scroll: () => deck.onScroll(),
-    up: () => deck.step(-1),
-    down: () => deck.step(1),
-    quality: value => deck.setQuality(value),
-    download: () => void deck.download(),
-    speed: value => deck.setRate(Number(value)),
-    speedPreview: value => deck.previewRate(value),
-    'loop-start': () => deck.loop('start'),
-    'loop-end': () => deck.loop('end'),
-    'loop-clear': () => deck.loop('clear'),
-    theme: setTheme,
-    language: value => void saveLanguage(value),
-    float: () => void windowController.toggle(),
-    fullscreen: () => void windowController.fullscreen(),
-    'fullscreen-comments': () => conversation.toggleFullscreenComments(),
-    'fullscreen-comments-pause': () => conversation.toggleFullscreenCommentsPause(),
-    resize: name => windowController.resize(name),
-    fit: value => windowController.fit(value),
-    framing: () => windowController.toggleFit(),
-    'auto-next': () => deck.toggleAutoNext(),
-    captions: () => deck.toggleCaptions(),
-    cinema: () => setCinema(),
-    'up-next': () => showPanel('up-next'),
-    shuffle: () => shuffle(),
-    'up-next-item': key => playClip(key),
-    // The chevron disappears with the panel: the focus moves to the tab that opens it again.
-    'collapse-panel': () => showPanel(null, true),
-    split: (value, commit) => windowController.split(value, commit),
-    // A tab selects its panel; R toggles the replies.
-    replies: () => {
-      if (!conversation.isOpen()) conversation.setOpen(true, false);
-    },
-    history: () => toggleHistory(true),
-    'history-item': key => playClip(key),
-    more: () => void conversation.more(),
-    auto: () => conversation.toggleAuto(),
-    'replies-speed': value => setRepliesSpeed(value),
-    like: () => void togglePost('like'),
-    repost: () => void togglePost('repost'),
-    bookmark: () => void togglePost('bookmark'),
-    share: () => void sharePost(),
-    retry: () => void feed.replenish(deck.index(), true),
-    close,
+  const translator = createTranslator();
+  // Captions in the original language or translated into the reader's; the menu follows the video on screen.
+  const captions = translatedCaptions(xCaptions, translator, video => {
+    if (video === deck.video()) view.captionDetails(captions.details(video));
   });
+
+  const view: PlayerView = createPlayerView(
+    {
+      play: () => deck.togglePlay(),
+      volume: () => deck.toggleMute(),
+      setVolume: value => deck.setVolume(value),
+      seek: time => deck.seek(time),
+      scrub: time => deck.scrub(time),
+      scroll: () => deck.onScroll(),
+      up: () => deck.step(-1),
+      down: () => deck.step(1),
+      quality: value => deck.setQuality(value),
+      download: () => void deck.download(),
+      speed: value => deck.setRate(Number(value)),
+      speedPreview: value => deck.previewRate(value),
+      'loop-start': () => deck.loop('start'),
+      'loop-end': () => deck.loop('end'),
+      'loop-clear': () => deck.loop('clear'),
+      theme: setTheme,
+      language: value => void saveLanguage(value),
+      float: () => void windowController.toggle(),
+      fullscreen: () => void windowController.fullscreen(),
+      'fullscreen-comments': () => conversation.toggleFullscreenComments(),
+      'fullscreen-comments-pause': () => conversation.toggleFullscreenCommentsPause(),
+      resize: name => windowController.resize(name),
+      fit: value => windowController.fit(value),
+      framing: () => windowController.toggleFit(),
+      'auto-next': () => deck.toggleAutoNext(),
+      captions: () => deck.toggleCaptions(),
+      'caption-mode': mode => setCaptionMode(mode),
+      'caption-target': code => setTranslationLanguage(code),
+      cinema: () => setCinema(),
+      'up-next': () => showPanel('up-next'),
+      shuffle: () => shuffle(),
+      'up-next-item': key => playClip(key),
+      // The chevron disappears with the panel: the focus moves to the tab that opens it again.
+      'collapse-panel': () => showPanel(null, true),
+      split: (value, commit) => windowController.split(value, commit),
+      // A tab selects its panel; R toggles the replies.
+      replies: () => {
+        if (!conversation.isOpen()) conversation.setOpen(true, false);
+      },
+      history: () => toggleHistory(true),
+      'history-item': key => playClip(key),
+      more: () => void conversation.more(),
+      auto: () => conversation.toggleAuto(),
+      'replies-speed': value => setRepliesSpeed(value),
+      like: () => void togglePost('like'),
+      repost: () => void togglePost('repost'),
+      bookmark: () => void togglePost('bookmark'),
+      share: () => void sharePost(),
+      retry: () => void feed.replenish(deck.index(), true),
+      close,
+    },
+    {
+      // Where accounts are based: looked up only for authors on screen, paced and cached by the adapter.
+      about: xDescriptor.capabilities.includes('account-about')
+        ? createAboutSource(client, {
+            // Countries are public and rarely change: kept two weeks in the extension's own storage, never sent.
+            store: {
+              read: async () => (await browser.storage.local.get(ACCOUNT_ABOUT_KEY))[ACCOUNT_ABOUT_KEY],
+              write: entries => browser.storage.local.set({ [ACCOUNT_ABOUT_KEY]: entries }),
+            },
+          })
+        : undefined,
+      translator,
+      replyActions: xDescriptor.capabilities.includes('like')
+        ? { read: id => postActions.read(id), toggle: (id, kind) => void togglePost(kind, id) }
+        : undefined,
+    },
+  );
 
   const deck = createMediaDeck(
     view,
     {
       onSlide(clip) {
         remember(clip);
+        view.captionDetails(captions.details(deck.video()));
         renderUpNext();
         remote.sync();
         routeDisplay(screenConnected, screenAudio);
@@ -245,10 +278,51 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
       onEnd: () => void feed.replenish(deck.index(), true),
       onSync: () => remote.sync(),
     },
-    xCaptions,
+    captions,
   );
+
+  /** Captions menu: off, original, or translated (the click lets Chrome download the language model). */
+  function setCaptionMode(mode: string): void {
+    if (mode === 'off') {
+      deck.setCaptions(false);
+      return;
+    }
+    const translated = mode === 'translated';
+    const original = captions.details(deck.video())?.original;
+    if (translated && original) translator.prepare(original);
+    if (captions.translating() !== translated) {
+      captions.setTranslating(translated);
+      captions.retry();
+      deck.reloadCaptions();
+    }
+    deck.setCaptions(true);
+    view.captionDetails(captions.details(deck.video()));
+  }
+
+  /** The reader's translation language: captions, and the "Translate" buttons of posts and replies. */
+  function setTranslationLanguage(code: string): void {
+    setTranslationTarget(code);
+    refreshLanguage(view.shadow);
+    const original = captions.details(deck.video())?.original;
+    if (original) translator.prepare(original);
+    captions.setTranslating(true);
+    captions.retry();
+    deck.reloadCaptions();
+    deck.setCaptions(true);
+    view.captionDetails(captions.details(deck.video()));
+  }
+  const replySource = createReplySource(client);
   const conversation = createConversation({
-    replies: createReplySource(client),
+    replies: {
+      async load(id, cursor, known) {
+        const result = await replySource.load(id, cursor, known);
+        // Replies carry their own state on X: like, repost and bookmark them like the post.
+        for (const reply of result.page?.replies ?? []) postActions.merge(reply.id, reply.stats);
+        // The conversation carries the post author's full profile: the author's card shows it.
+        if (result.author) view.postAuthor(id, result.author);
+        return result;
+      },
+    },
     view,
     onPostStats: (id, stats) => postActions.merge(id, stats),
     currentVideo: deck.video,
@@ -553,16 +627,18 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
 
   function redrawActions(id: string): void {
     if (open && deck.clip()?.postId === id) view.engagement(postActions.read(id));
+    if (open) view.replies.redraw(id);
     if (historyOpen() && watched.some(({ clip }) => clip.postId === id)) renderHistory();
   }
 
-  async function togglePost(kind: 'like' | 'repost' | 'bookmark'): Promise<void> {
-    const id = deck.clip()?.postId;
+  /** Like, repost or bookmark the post on screen, or one of its replies (`target`). */
+  async function togglePost(kind: 'like' | 'repost' | 'bookmark', target?: string): Promise<void> {
+    const id = target ?? deck.clip()?.postId;
     if (!id) return;
     try {
       await postActions.toggle(id, kind);
     } catch (error) {
-      if (open && deck.clip()?.postId === id) {
+      if (open && (target || deck.clip()?.postId === id)) {
         view.message(
           isXRequestError(error) && error.code === 'session'
             ? 'Sign in to X to use post actions.'

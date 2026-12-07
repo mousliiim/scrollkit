@@ -38,6 +38,7 @@ export const xDescriptor: PlatformDescriptor = {
     'external-playback',
     'captions',
     'quality',
+    'account-about',
   ],
 };
 

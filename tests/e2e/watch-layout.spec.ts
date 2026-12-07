@@ -85,6 +85,22 @@ test('the replies panel auto-scrolls its own list, pauses after a manual scroll 
   await expect.poll(() => scrollTop(page, '#thread'), { timeout: 8000 }).toBeGreaterThan(20);
   expect(await scrollTop(page, '#up-next')).toBe(0);
 
+  // Where accounts are based: only the first replies are looked up on their own; auto-scroll asks X for no more.
+  const lookedUp = () =>
+    site.requests
+      .filter(request => request.name === 'AboutAccountQuery')
+      .map(request => JSON.parse(request.url.searchParams.get('variables') ?? '{}').screenName)
+      .filter(name => String(name).startsWith('viewer_'));
+  await expect.poll(() => lookedUp().length).toBeGreaterThan(0);
+  await page.waitForTimeout(1500);
+  expect(new Set(lookedUp()).size).toBeLessThanOrEqual(6);
+  expect(lookedUp()).not.toContain('viewer_20');
+  // A reply the pointer rests on is looked up.
+  await thread.locator('.reply-list li').nth(20).hover();
+  await page.mouse.move(5, 5, { steps: 1 });
+  await thread.locator('.reply-list li').nth(20).hover();
+  await expect.poll(() => lookedUp()).toContain('viewer_20');
+
   // A wheel turn over the list pauses auto-scroll for a few seconds, then it resumes.
   await thread.locator('.reply-list li').first().hover();
   await page.mouse.wheel(0, 120);

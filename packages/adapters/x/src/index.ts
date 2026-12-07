@@ -1,3 +1,4 @@
+export * from './about';
 export * from './actions';
 export * from './captions';
 export * from './client';

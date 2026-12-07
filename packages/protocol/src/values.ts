@@ -31,6 +31,16 @@ export const isFiniteNumber = (value: unknown): value is number => typeof value 
 export const boundedText = (value: unknown, length: number): string => (typeof value === 'string' ? value.slice(0, length) : '');
 
 /**
+ * The language of a text as a lowercase BCP 47 tag ('ja', 'pt-br'), or undefined. Codes that name no language
+ * ('und', 'zxx', and X's private `q…` codes for hashtags, mentions or links only) are dropped.
+ */
+export function languageTag(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/i.test(value)) return undefined;
+  const tag = value.toLowerCase();
+  return /^(?:und|zxx|mul|mis|q[a-t][a-z])(?:-|$)/.test(tag) ? undefined : tag;
+}
+
+/**
  * Returns the normalized URL when it is an `https:` URL on exactly `host` without credentials, otherwise ''.
  * Every media URL that crosses a trust boundary goes through this allowlist.
  */

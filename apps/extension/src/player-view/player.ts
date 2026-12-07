@@ -7,6 +7,7 @@
 import type { PostRecord } from '@scrollkit/adapter-x';
 import { postURL } from '@scrollkit/adapter-x';
 import {
+  type AccountIdentity,
   type ConversationReply,
   type ConversationView,
   createFullscreenIdle,
@@ -22,11 +23,15 @@ import { attribute, localizeMarkup, refreshLanguage, text } from '@scrollkit/i18
 import type { Clip, PostAction, PostStats } from '@scrollkit/protocol';
 import { brandMark, brandMarkOnLight, createOverlays, type IconName, icon } from '@scrollkit/ui';
 import tokens from '@scrollkit/ui/tokens.css?inline';
+import { createAmbient } from './ambient';
+import type { CaptionDetails } from './caption-translate';
 import { choice, clock, countLabel, rateLabel, richText } from './markup';
 import styles from './player.css?inline';
-import { createRepliesView, type RepliesView } from './replies';
+import { type AboutLookup, createProfileCard, renderOrigin, verifiedMark } from './profile';
+import { createRepliesView, type RepliesView, type ReplyActions } from './replies';
 import { createSpeedControls } from './speed-controls';
 import { playerMarkup, REPLIES_SPEEDS } from './template';
+import { languageName, type TextTranslator, TRANSLATION_LANGUAGES, translateToggle, translationTarget } from './translate';
 
 /** User intents raised by the view. */
 export interface PlayerActions {
@@ -56,6 +61,10 @@ export interface PlayerActions {
   framing(): void;
   'auto-next'(): void;
   captions(): void;
+  /** Captions menu: 'off', 'original' or 'translated' (into the reader's translation language). */
+  'caption-mode'(value: string): void;
+  /** The reader's translation language, for captions, posts and replies. */
+  'caption-target'(value: string): void;
   /** Theater layout: the stage takes the full width, the side column steps aside. */
   cinema(): void;
   /** Shows the "Up next" tab (and expands the panel area on narrow windows). */
@@ -91,6 +100,8 @@ export interface PlayerView extends DeckView, ConversationView, WindowView, Keyb
   shadow: ShadowRoot;
   track: HTMLElement;
   replies: RepliesView;
+  /** Languages of the active video's captions, for the captions menu (undefined until they are loaded). */
+  captionDetails(details: CaptionDetails | undefined): void;
   empty(message: string, retry?: string, values?: Record<string, string | undefined>): void;
   language(locale: string): void;
   help(): void;
@@ -113,6 +124,18 @@ export interface PlayerView extends DeckView, ConversationView, WindowView, Keyb
   cinema(active: boolean, available: boolean): void;
   /** Phone remote link and external screen state, for the header indicator. */
   remote(state: RemoteIndicator): void;
+  /** Profile of a post's author found in its conversation (bio, counts, banner), for the author's card. */
+  postAuthor(postId: string, account: AccountIdentity): void;
+}
+
+/** Platform services the view reads on its own (gated on the adapter's capabilities by the caller). */
+export interface PlayerServices {
+  /** Account details ("based in"), when the platform has them. */
+  about?: AboutLookup | undefined;
+  /** Like, repost and bookmark on replies (the platform's post actions). */
+  replyActions?: ReplyActions | undefined;
+  /** The browser's on-device translator, for text in another language. */
+  translator?: TextTranslator | undefined;
 }
 
 export interface HistoryItem {
@@ -153,7 +176,7 @@ const HISTORY_ACTION_LABELS = [
 ] as const;
 
 /** Button actions dismiss their menu first when they change a setting shown inside it. */
-const MENU_CLOSING_ACTIONS = new Set(['quality', 'theme', 'resize', 'fit', 'download', 'replies-speed']);
+const MENU_CLOSING_ACTIONS = new Set(['quality', 'theme', 'resize', 'fit', 'download', 'replies-speed', 'caption-mode']);
 
 /** Structural checks: nodes in the Picture-in-Picture window belong to another realm. */
 const isElement = (value: unknown): value is Element =>
@@ -169,7 +192,7 @@ function isButtonAction(actions: PlayerActions, name: string | undefined): name 
   );
 }
 
-export function createPlayerView(actions: PlayerActions): PlayerView {
+export function createPlayerView(actions: PlayerActions, { about, replyActions, translator }: PlayerServices = {}): PlayerView {
   const host = document.createElement('div');
   host.id = 'scrollkit-player';
   host.hidden = true;
@@ -287,7 +310,16 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
   }
   host.addEventListener('focusin', () => fullscreenIdle.activity());
   const overlays = createOverlays(shadow, menuTrigger);
-  const replies = createRepliesView(host, overlays, actions.more);
+  const profileCard = createProfileCard(host, overlays, about);
+  const replies = createRepliesView(host, overlays, profileCard, actions.more, { about, actions: replyActions, translator });
+  createAmbient(host, track, get<HTMLCanvasElement>('.ambient-fill'));
+  /** Author of the post on screen, completed by its conversation when the replies load. */
+  const authors = new Map<string, AccountIdentity>();
+  let postAccount: AccountIdentity | undefined;
+  let postId: string | undefined;
+  const postOrigin = get('.post-origin');
+  const postAvatar = get<HTMLButtonElement>('.post-avatar');
+  profileCard.bind(postAvatar, () => postAccount);
   const { show: showMenu, dismiss: dismissMenu, place: placeMenu, current: opened } = overlays;
   const setPressed = (name: string, value: unknown) => {
     for (const button of shadow.querySelectorAll<HTMLElement>(`[data-action="${name}"][aria-pressed]`)) {
@@ -322,6 +354,29 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
     }
   };
   const initial = (name: string | undefined, handle: string | undefined) => (name || handle || 'X').slice(0, 1).toUpperCase();
+  /** Author row of the post: profile card, verified mark and where the account is based. */
+  function showPostAccount(video: Clip | undefined): void {
+    const known = video?.postId ? authors.get(video.postId) : undefined;
+    postAccount = video?.user
+      ? {
+          bio: '',
+          ...(known?.handle.toLowerCase() === video.user.toLowerCase() && known),
+          handle: video.user,
+          name: video.name || known?.name || '',
+          avatar: video.avatar || known?.avatar || '',
+        }
+      : undefined;
+    postAvatar.disabled = !postAccount;
+    verifiedMark(get('.post-verified'), postAccount);
+    if (opened()?.name === 'profile' && postAvatar.contains(opened()?.anchor ?? null)) dismissMenu();
+    const handle = video?.user;
+    const cached = handle && about ? about.peek(handle) : undefined;
+    renderOrigin(postOrigin, cached);
+    if (!handle || !about || cached !== undefined) return;
+    void about.load(handle, { urgent: true }).then(details => {
+      if (postAccount?.handle === handle) renderOrigin(postOrigin, details);
+    });
+  }
 
   for (const element of [...controlsAll('down'), control('up'), control('download'), answersButton]) element.disabled = true;
   shadow.addEventListener('click', event => {
@@ -333,7 +388,7 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       if (opened()?.name === name) dismissMenu(true);
       else {
         const anchor =
-          name === 'appearance' || name === 'speed' || name === 'replies-speed' || name === 'remote'
+          name === 'appearance' || name === 'speed' || name === 'replies-speed' || name === 'remote' || name === 'captions'
             ? trigger
             : (menuTrigger('appearance') ?? trigger);
         showMenu(name, anchor);
@@ -504,10 +559,66 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       syncSelection();
     });
   };
-  captionMore.addEventListener('click', () => {
+  captionMore.addEventListener('click', event => {
+    event.stopPropagation();
     captionExpanded = !captionExpanded;
     measureCaption();
   });
+  // The whole description card expands a clamped text (links and selections keep their own behavior).
+  get('.post-text').addEventListener('click', event => {
+    const target = event.target;
+    if (captionExpanded || captionMore.hidden || (isElement(target) && target.closest('a, button'))) return;
+    if (host.ownerDocument.getSelection()?.toString()) return;
+    captionExpanded = true;
+    measureCaption();
+  });
+
+  // Captions menu: off, the original language, or translated into the reader's translation language.
+  let captionsEnabled = false;
+  let captionDetails: CaptionDetails | undefined;
+  const captionTarget = get<HTMLSelectElement>('.caption-target');
+  const captionNote = get('.caption-note');
+  /** Each language named in its own language ("Español", "日本語"), as readers look for their own. */
+  const ownName = (code: string) => {
+    try {
+      const name = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code;
+      return name.charAt(0).toLocaleUpperCase(code) + name.slice(1);
+    } catch {
+      return code;
+    }
+  };
+  for (const code of TRANSLATION_LANGUAGES) {
+    const option = host.ownerDocument.createElement('option');
+    option.value = code;
+    option.textContent = ownName(code);
+    captionTarget.append(option);
+  }
+  captionTarget.addEventListener('change', () => actions['caption-target'](captionTarget.value));
+  function renderCaptionMenu(): void {
+    const details = captionDetails;
+    const mode = !captionsEnabled ? 'off' : details?.translated ? 'translated' : 'original';
+    setPressed('caption-mode', mode);
+    const original = shadow.querySelector('[data-action="caption-mode"][data-value="original"] span');
+    if (original) {
+      text(original, () =>
+        details?.original
+          ? translate('{language} (original)', { language: languageName(details.original) })
+          : translate('Original subtitles'),
+      );
+    }
+    // Translation needs a translator and the captions' language.
+    const row = get('.caption-translate-row');
+    row.hidden = !translator?.available || !details?.original;
+    captionTarget.value = translationTarget();
+    captionNote.hidden = !details?.failed;
+    if (details?.failed) {
+      text(captionNote, () =>
+        translate('Your browser can’t translate {language}: original subtitles shown.', {
+          language: languageName(details.original),
+        }),
+      );
+    }
+  }
 
   let cinemaActive = false;
   function upNextEntry(item: UpNextItem): HTMLLIElement {
@@ -610,8 +721,16 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       for (const element of controlsAll('auto-next')) element.setAttribute('aria-pressed', String(enabled));
     },
     captions(available, enabled) {
-      control('captions').hidden = !available;
-      control('captions').setAttribute('aria-pressed', String(enabled));
+      const trigger = menuTrigger('captions');
+      if (!trigger) return;
+      trigger.hidden = !available;
+      trigger.setAttribute('aria-pressed', String(enabled));
+      captionsEnabled = enabled;
+      renderCaptionMenu();
+    },
+    captionDetails(details) {
+      captionDetails = details;
+      renderCaptionMenu();
     },
     loop(loop: LoopRange | undefined, duration: number) {
       const values = [loop?.start, loop?.end];
@@ -659,7 +778,7 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       control('download').disabled = !video;
       get('.engagement').hidden = !video?.postId;
       const handle = video?.user ? `@${video.user}` : '';
-      const avatar = get('.post-avatar');
+      const avatar = postAvatar;
       const letter = initial(video?.name, video?.user);
       avatar.replaceChildren(letter);
       if (video?.avatar) {
@@ -677,10 +796,17 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       }
       text(get('.author'), () => video?.name || handle || translate('Post on X'));
       get('.post-handle').textContent = video?.name ? handle : '';
+      postId = video?.postId;
+      showPostAccount(video);
       formatDate(get<HTMLTimeElement>('.post-date'), video?.date);
       replies.author(video?.user);
       get('.caption').replaceChildren(richText(host.ownerDocument, video?.text ?? ''));
       get('.caption').hidden = !video?.text;
+      const toggle = translateToggle(host.ownerDocument, translator, { text: video?.text ?? '', lang: video?.lang }, value => {
+        captionText.replaceChildren(richText(host.ownerDocument, value));
+        measureCaption();
+      });
+      get('.caption-translate').replaceChildren(...(toggle ? [toggle] : []));
       fullscreenPostAuthor.textContent = video?.name || (video?.user ? `@${video.user}` : translate('Post on X'));
       fullscreenPostHandle.textContent = video?.name && video.user ? `@${video.user}` : '';
       fullscreenPostInitial.textContent = letter;
@@ -816,8 +942,9 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       if (active) panel = 'replies';
       else if (panel === 'replies') panel = null;
       syncPanels();
-      if (!active && opened()?.name === 'profile') dismissMenu();
+      if (!active && opened()?.name === 'profile' && !postAvatar.contains(opened()?.anchor ?? null)) dismissMenu();
       measureCaption();
+      if (active) replies.refreshOrigins();
       if (focus) answersButton.focus();
     },
     repliesSpeed(value) {
@@ -970,6 +1097,18 @@ export function createPlayerView(actions: PlayerActions): PlayerView {
       button.setAttribute('aria-pressed', String(active));
       setControl('cinema', 'cinema', active ? 'Default view (C)' : 'Cinema mode (C)');
       placeMenu();
+    },
+    postAuthor(id, account) {
+      authors.delete(id);
+      authors.set(id, account);
+      if (authors.size > 48) {
+        const oldest = authors.keys().next();
+        if (!oldest.done) authors.delete(oldest.value);
+      }
+      if (id !== postId || !postAccount || account.handle.toLowerCase() !== postAccount.handle.toLowerCase()) return;
+      postAccount = { ...postAccount, ...account, avatar: account.avatar || postAccount.avatar };
+      verifiedMark(get('.post-verified'), account);
+      profileCard.refresh(postAccount);
     },
     remote({ link, screen }) {
       for (const dot of shadow.querySelectorAll<HTMLElement>('.remote-dot')) dot.dataset.state = link;

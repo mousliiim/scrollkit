@@ -1,9 +1,23 @@
 /** Captions of X videos: native `<track>` elements on the page, or WebVTT renditions in HLS playlists. */
 import { addCaptionTrack, type CaptionCue, type CaptionSource, captionCues } from '@scrollkit/core';
 import { language } from '@scrollkit/i18n';
-import { type Clip, videoURL } from '@scrollkit/protocol';
+import { type Clip, languageTag, videoURL } from '@scrollkit/protocol';
 
 const MAX_SEGMENTS = 160;
+/** Language of the caption files found lately (X's `LANGUAGE`, else the post's), by URL. */
+const languages = new Map<string, string>();
+const MAX_LANGUAGES = 100;
+
+function rememberLanguage(url: string, lang: string | undefined): string {
+  if (url && lang) {
+    languages.set(url, lang);
+    if (languages.size > MAX_LANGUAGES) {
+      const oldest = languages.keys().next();
+      if (!oldest.done) languages.delete(oldest.value);
+    }
+  }
+  return url;
+}
 const PARALLEL_SEGMENTS = 8;
 
 /** A media file URL resolved against `base`, kept only on X's video CDN with the expected extension. */
@@ -31,7 +45,7 @@ export async function captionFile(clip: Clip, doc: Document): Promise<string> {
     const sameSource = clip.variants.some(variant => [video.currentSrc, video.src].includes(variant.url));
     if (!sameSource && (!clip.poster || video.poster !== clip.poster)) continue;
     const track = [...video.querySelectorAll('track')].find(item => isTimedTrack(item) && mediaFile(item.src, undefined, '.vtt'));
-    if (track) return track.src;
+    if (track) return rememberLanguage(track.src, languageTag(track.srclang) ?? clip.lang);
   }
   const master = mediaFile(clip.captionPlaylist, undefined, '.m3u8');
   if (!master) return '';
@@ -48,7 +62,9 @@ export async function captionFile(clip: Clip, doc: Document): Promise<string> {
     entries.find(entry => entry.locale?.toLowerCase().split('-')[0] === language()) ??
     entries.find(entry => entry.isDefault) ??
     entries[0];
-  return selected ? mediaFile(selected.url, master, '.m3u8') || mediaFile(selected.url, master, '.vtt') : '';
+  if (!selected) return '';
+  const url = mediaFile(selected.url, master, '.m3u8') || mediaFile(selected.url, master, '.vtt');
+  return rememberLanguage(url, languageTag(selected.locale) ?? clip.lang);
 }
 
 async function playlistCues(url: string): Promise<CaptionCue[]> {
@@ -80,10 +96,13 @@ async function playlistCues(url: string): Promise<CaptionCue[]> {
   return cues;
 }
 
-/** Loads a `.vtt` file or an HLS subtitle playlist and attaches its cues to the video. */
+/**
+ * Loads a `.vtt` file or an HLS subtitle playlist and attaches its cues to the video. The track's `language` is the
+ * language of the captions when X or the post tells it ('' otherwise).
+ */
 export async function loadCaptionTrack(video: HTMLVideoElement, url: string): Promise<TextTrack | undefined> {
   const cues = new URL(url).pathname.endsWith('.vtt') ? captionCues(await read(url)) : await playlistCues(url);
-  return addCaptionTrack(video, cues, language());
+  return addCaptionTrack(video, cues, languages.get(url) ?? '');
 }
 
 export const xCaptions: CaptionSource<Clip> = { find: captionFile, load: loadCaptionTrack };

@@ -9,6 +9,8 @@ export type SettingName =
   | 'quality'
   | 'auto-next'
   | 'captions'
+  | 'captions-translate'
+  | 'translate-to'
   | 'pip-size'
   | 'video-fit'
   | 'split'

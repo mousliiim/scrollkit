@@ -58,6 +58,7 @@ test('clips keep only X media hosts, known labels and bounded text', () => {
       avatar: 'https://pbs.twimg.com/profile_images/1/a.jpg',
       user: 'not a handle!',
       text: 'x'.repeat(20000),
+      lang: 'JA',
     },
   ]);
   assert.deepEqual(clip.variants, [{ url: 'https://video.twimg.com/a/720x1280/a.mp4', label: '720p' }]);
@@ -65,6 +66,11 @@ test('clips keep only X media hosts, known labels and bounded text', () => {
   assert.equal(clip.avatar, 'https://pbs.twimg.com/profile_images/1/a.jpg');
   assert.equal(clip.user, '');
   assert.equal(clip.text.length, 18000);
+  assert.equal(clip.lang, 'ja');
+  for (const lang of ['und', 'zxx', 'qme', 'qht', 'ja"><img', 'x'.repeat(40), 42]) {
+    assert.equal(acceptClips([{ key: 'k', postId: '1', variants: clip.variants, lang }])[0]?.lang, undefined);
+  }
+  assert.equal(acceptClips([{ key: 'k', postId: '1', variants: clip.variants, lang: 'pt-BR' }])[0]?.lang, 'pt-br');
   assert.deepEqual(acceptClips(new Array(400).fill({ key: 'k', postId: '1', variants: [] })), []);
 });
 

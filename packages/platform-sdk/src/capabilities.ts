@@ -30,6 +30,8 @@ export const PLATFORM_CAPABILITIES = [
   'captions',
   /** Quality (rendition) selection. */
   'quality',
+  /** Account details beyond the profile: where the platform places an account (country or region). */
+  'account-about',
 ] as const;
 
 export type PlatformCapability = (typeof PLATFORM_CAPABILITIES)[number];

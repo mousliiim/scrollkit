@@ -48,6 +48,7 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
       <main class="layout">
         <section class="viewer-column" aria-label="Video feed">
         <div class="stage" id="video-stage" tabindex="-1">
+          <div class="ambient" aria-hidden="true"><canvas class="ambient-fill" width="12" height="7"></canvas></div>
           <div class="track" aria-label="Video feed">
             <div class="empty">${icon('reels')}<span role="status">Looking for unseen videos…</span><button type="button" class="button" data-action="retry" hidden>Find more</button></div>
           </div>
@@ -97,7 +98,7 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
               <div class="sound">${button('volume', 'Mute (M)')}<input class="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume"></div>
               <span class="time"><span class="time-current">0:00</span><span class="time-total"> / 0:00</span></span>
               <span class="control-spacer"></span>
-              ${button('captions', 'Subtitles')}
+              ${menuButton('captions', 'Subtitles', icon('captions'))}
               ${menuButton('speed', 'Playback speed', '<span>1×</span>')}
               ${button('fullscreen-comments', 'Show on-screen comments', 'On-screen comments')}
               ${button('fullscreen-comments-pause', 'Pause on-screen comments', 'Pause comments')}
@@ -108,6 +109,17 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
             </div>
           </div>
           ${menu('speed', 'Playback speed', speedPanel)}
+          ${menu(
+            'captions',
+            'Subtitles',
+            `${choice('caption-mode', 'off', 'Subtitles off')}
+            ${choice('caption-mode', 'original', 'Original subtitles')}
+            <div class="caption-translate-row">
+              ${choice('caption-mode', 'translated', 'Translated into')}
+              <select class="caption-target" aria-label="Translation language"></select>
+            </div>
+            <p class="caption-note" hidden></p>`,
+          )}
           <div class="notice" role="status" hidden></div>
         </div>
         </section>
@@ -115,24 +127,28 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
         <section class="post-bar" aria-labelledby="post-title" hidden>
           <h2 id="post-title" class="visually-hidden">Post</h2>
           <div class="post">
-            <div class="post-text">
-              <p class="caption" dir="auto"></p>
-              <button type="button" class="caption-more" aria-expanded="false" hidden>Show more</button>
-            </div>
             <div class="post-row">
               <div class="post-author">
-                <div class="post-avatar" aria-hidden="true"></div>
-                <div class="post-identity"><a class="author" target="_blank" rel="noopener"></a><span class="post-meta"><span class="post-handle"></span><time class="post-date"></time></span></div>
+                <button type="button" class="post-avatar" aria-controls="menu-profile" aria-expanded="false" title="Author profile" aria-label="Author profile"></button>
+                <div class="post-identity">
+                  <span class="post-name"><a class="author" target="_blank" rel="noopener"></a><span class="post-verified verified-mark" title="Verified account" aria-label="Verified account" role="img" hidden>${icon('verified')}</span></span>
+                  <span class="post-meta"><span class="post-handle"></span><span class="account-origin post-origin" hidden></span><time class="post-date"></time></span>
+                </div>
               </div>
               <div class="engagement" aria-label="Post actions">
                 <div class="engagement-group">
                   ${button('like', 'Like', 'Like')}
                   ${button('repost', 'Repost', 'Repost')}
                   ${button('bookmark', 'Bookmark', 'Bookmark')}
-                  ${button('share', 'Copy post link', 'Share')}
                 </div>
+                ${button('share', 'Copy post link', 'Share')}
                 <a class="button external" target="_blank" rel="noopener" title="Open post on X" aria-label="Open post on X"><span>Open on X</span>${icon('external')}</a>
               </div>
+            </div>
+            <div class="post-text">
+              <p class="caption" dir="auto"></p>
+              <button type="button" class="caption-more" aria-expanded="false" hidden>Show more</button>
+              <div class="caption-translate"></div>
             </div>
           </div>
         </section>
@@ -235,15 +251,26 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
       `,
       )}
       <section class="flyout profile-card" id="menu-profile" aria-label="Profile preview" hidden>
+        <div class="profile-banner" aria-hidden="true"></div>
         <div class="profile-header">
           <div class="profile-photo"></div>
-          <div><strong class="profile-name"></strong><span class="profile-handle"></span></div>
+          <a class="button profile-open" target="_blank" rel="noopener">View profile${icon('external')}</a>
+        </div>
+        <div class="profile-names">
+          <p class="profile-title"><strong class="profile-name"></strong><span class="profile-verified verified-mark" title="Verified account" aria-label="Verified account" role="img" hidden>${icon('verified')}</span></p>
+          <span class="profile-handle"></span>
         </div>
         <p class="profile-bio" hidden></p>
-        <div class="profile-footer">
-          <span class="profile-followers" hidden></span>
-          <a class="button" target="_blank" rel="noopener">View profile${icon('external')}</a>
-        </div>
+        <ul class="profile-facts" hidden>
+          <li class="profile-origin account-origin" hidden></li>
+          <li class="profile-location" hidden>${icon('location')}<span></span></li>
+          <li class="profile-joined" hidden>${icon('joined')}<span></span></li>
+          <li class="profile-source" hidden>${icon('phone')}<span></span></li>
+        </ul>
+        <p class="profile-stats" hidden>
+          <span class="profile-following"><strong></strong> <span></span></span>
+          <span class="profile-followers"><strong></strong> <span></span></span>
+        </p>
       </section>
     </div>`;
 }

@@ -17,7 +17,7 @@ import { loadAssets } from '../../apps/relay/src/assets';
 import { createRemoteServer, type RemoteServer } from '../../apps/relay/src/server';
 import { makeDemoMedia } from '../../tools/make-demo-media.mjs';
 import { type ExtensionSession, launchExtension } from '../e2e/support/extension';
-import { installXSite, type Reply, type Tweet } from '../e2e/support/x-site';
+import { type Account, installXSite, type Reply, type Tweet } from '../e2e/support/x-site';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -99,6 +99,15 @@ const REPLIES: Reply[] = [
   },
   { id: '6003', handle: 'atlas_walks', name: 'Atlas Walks', text: 'Saved for my wallpaper rotation.', likes: 12 },
   {
+    id: '6009',
+    handle: 'kumo_film',
+    name: 'Kumo Film',
+    // Latin script: the screenshot machine may lack CJK fonts.
+    text: 'La niebla entre las montañas es preciosa. Esos colores solo duran unos minutos al amanecer.',
+    lang: 'es',
+    likes: 64,
+  },
+  {
     id: '6004',
     handle: 'nora_frames',
     name: 'Nora Frames',
@@ -110,6 +119,27 @@ const REPLIES: Reply[] = [
   { id: '6007', handle: 'sunday_reels', name: 'Sunday Reels', text: 'More of these, please.', likes: 31 },
   { id: '6008', handle: 'quietcuts', name: 'Quiet Cuts', text: 'The sun drifting up at the end is a nice touch.', likes: 18 },
 ];
+/** Fictional profiles: where X places each account, and the details of the profile card. */
+const ACCOUNTS: Record<string, Account> = {
+  ridgeline: {
+    basedIn: 'Norway',
+    location: 'Lofoten, Norway',
+    followers: 48_200,
+    following: 312,
+    verified: true,
+    joined: 'Tue Mar 12 09:00:00 +0000 2019',
+    source: 'Norway App Store',
+  },
+  mira_lens: { basedIn: 'Germany', followers: 2_310, following: 540, joined: 'Sat Jun 05 09:00:00 +0000 2021' },
+  jonas_k: { basedIn: 'Sweden', followers: 870, following: 410 },
+  atlas_walks: { basedIn: 'Canada', followers: 15_400, following: 220, verified: true },
+  kumo_film: { basedIn: 'Spain', followers: 3_900, following: 160, verifiedType: 'Business' },
+  nora_frames: { basedIn: 'Japan', followers: 6_120, following: 95 },
+  pixelpine: { basedIn: 'North America', accurate: false, followers: 302, following: 288 },
+  leo_m: { basedIn: 'Brazil' },
+  sunday_reels: { basedIn: 'United Kingdom' },
+  quietcuts: { basedIn: 'Australia' },
+};
 const NAMES = new Map([...HOME, ...MIXER, ...REPLIES].map(item => [item.id, item.name]));
 const TONES = ['#3a3a3a', '#4a4a4a', '#5c5c5c', '#2f2f2f', '#525252'];
 
@@ -240,7 +270,16 @@ test.beforeAll(async () => {
   await once(relay.server, 'listening');
   relay.setLan('ready', [`http://${LAN_ADDRESS}:4781/`]);
   session = await launchExtension();
-  await installXSite(session.context, { home: HOME, mixer: MIXER, search: [], replies: REPLIES, clips, image, styled: true });
+  await installXSite(session.context, {
+    home: HOME,
+    mixer: MIXER,
+    search: [],
+    replies: REPLIES,
+    accounts: ACCOUNTS,
+    clips,
+    image,
+    styled: true,
+  });
 });
 
 test.afterAll(async () => {
@@ -305,8 +344,25 @@ test('popup, player, replies, settings and themes', async () => {
   await replies(page, true);
   await page.keyboard.press('a');
   await expect(page.locator('#scrollkit-player [data-action="auto"]')).toHaveAttribute('aria-pressed', 'true');
+  // Countries arrive one account at a time, for the first six replies (the others when the reader points at them).
+  await expect(player(page).locator('.reply-list .account-origin[data-handle="nora_frames"]')).toHaveText('Japan', {
+    timeout: 15_000,
+  });
   await settle(page, 1500);
   await shot(page, 'desktop/player-replies');
+  // Profile card of a reply author, pinned by a click; then cinema mode with its ambient light.
+  await page.keyboard.press('a');
+  await player(page).locator('.reply-list .avatar-trigger').first().click();
+  await expect(player(page).locator('.profile-card .profile-origin')).toBeVisible();
+  await settle(page, 300);
+  await shot(page, 'desktop/player-profile');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('c');
+  await expect(player(page)).toHaveAttribute('data-ambient', '');
+  await settle(page, 1200);
+  await shot(page, 'desktop/player-cinema');
+  await page.keyboard.press('c');
+  await page.keyboard.press('a');
   // History of the session in the same column.
   for (const action of ['like', 'repost', 'bookmark']) {
     const button = player(page).locator(`button[data-action="${action}"]`);

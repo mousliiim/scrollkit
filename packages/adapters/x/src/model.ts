@@ -6,6 +6,7 @@ import {
   imageURL,
   isHandle,
   isPostId,
+  languageTag,
   type PostStats,
   type VideoVariant,
   videoURL,
@@ -34,8 +35,34 @@ export interface Identity {
   avatar: string;
   bio: string;
   followers: number | undefined;
+  /** Accounts this one follows. */
+  following: number | undefined;
+  /** Account creation date as sent by X ('' when unknown). */
+  joined: string;
+  /** Free-text location of the profile ('' when empty). Not the country X determined: see `about.ts`. */
+  location: string;
+  verified: boolean;
+  /** Organizations (gold mark) and governments (grey mark); undefined for the usual blue mark. */
+  verifiedType: 'business' | 'government' | undefined;
+  /** Profile banner on the image CDN, in X's 600×200 rendition ('' when none). */
+  banner: string;
   userId: string | undefined;
   protected: boolean;
+}
+
+/** X's gold (organizations) and grey (governments) check marks. */
+function verifiedKind(user: unknown): 'business' | 'government' | undefined {
+  const kind = at(user, 'verification', 'verified_type') ?? at(user, 'legacy', 'verified_type');
+  return kind === 'Business' ? 'business' : kind === 'Government' ? 'government' : undefined;
+}
+
+/** Language X detected for a post. */
+export const postLanguage = (tweet: unknown): string | undefined => languageTag(at(tweet, 'legacy', 'lang') ?? at(tweet, 'lang'));
+
+/** X's 600×200 banner rendition of a `profile_banners` URL. */
+function bannerURL(value: unknown): string {
+  const url = imageURL(value);
+  return /^https:\/\/pbs\.twimg\.com\/profile_banners\/\d{1,25}\/\d{1,20}$/.test(url) ? `${url}/600x200` : '';
 }
 
 export function identity(tweet: unknown): Identity {
@@ -48,6 +75,16 @@ export function identity(tweet: unknown): Identity {
     avatar: imageURL(at(user, 'avatar', 'image_url') || at(user, 'legacy', 'profile_image_url_https')),
     bio: postText(at(user, 'profile_bio', 'description') || at(user, 'legacy', 'description')),
     followers: counter(at(user, 'legacy', 'followers_count')),
+    following: counter(at(user, 'legacy', 'friends_count')),
+    joined: boundedText(at(user, 'core', 'created_at') || at(user, 'legacy', 'created_at'), 80),
+    location: boundedText(at(user, 'location', 'location') || at(user, 'legacy', 'location'), 80).trim(),
+    verified:
+      at(user, 'is_blue_verified') === true ||
+      at(user, 'verification', 'is_blue_verified') === true ||
+      at(user, 'verification', 'verified') === true ||
+      verifiedKind(user) !== undefined,
+    verifiedType: verifiedKind(user),
+    banner: bannerURL(at(user, 'legacy', 'profile_banner_url')),
     userId: text(at(user, 'rest_id')),
     protected: at(user, 'privacy', 'protected') === true || at(user, 'legacy', 'protected') === true,
   };
@@ -142,6 +179,7 @@ export function extractVideos(root: unknown): Clip[] {
         name: user.name,
         avatar: user.avatar,
         text: body,
+        lang: postLanguage(tweet),
         date: postDate(tweet),
         replyCount: stats.replyCount,
         stats,

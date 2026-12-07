@@ -8,7 +8,14 @@
 import { SITE } from '@scrollkit/protocol';
 import { at } from './json';
 import { findPost, isPostId, postURL } from './model';
-import { BOOKMARK_OPERATIONS, bookmarkConfirmed, bookmarkDirection, MUTATION_OPERATIONS, QUERY_OPERATIONS } from './operations';
+import {
+  ABOUT_OPERATION,
+  BOOKMARK_OPERATIONS,
+  bookmarkConfirmed,
+  bookmarkDirection,
+  MUTATION_OPERATIONS,
+  QUERY_OPERATIONS,
+} from './operations';
 
 const BUNDLE =
   /\/(?:main|runtime|entry-client-[\w-]+|bundle\.(?:ImmersiveMediaViewer|Conversation|TweetDetail|Bookmarks|TweetAction|Search(?:Timeline)?))\.[\w.-]+\.js$/;
@@ -16,7 +23,7 @@ const CHUNK = /(\d+):"(bundle\.(?:ImmersiveMediaViewer|Conversation|TweetDetail|
 const METADATA =
   /queryId\s*:\s*"([\w-]+)"\s*,\s*operationName\s*:\s*"(\w+)"\s*,\s*operationType\s*:\s*"(query|mutation)"(?:\s*,\s*metadata\s*:\s*\{\s*featureSwitches\s*:\s*(\[[^\]]*\])\s*,\s*fieldToggles\s*:\s*(\[[^\]]*\]))?/g;
 const RELAY_OPERATION =
-  /params:\{id:\s*["'`]([\w-]+)["'`],\s*metadata:\{[^}]*\},\s*name:\s*["'`](BookmarkAdd|BookmarkDelete|TweetDetail)["'`],\s*operationKind:\s*["'`](mutation|query)["'`]/g;
+  /params:\{id:\s*["'`]([\w-]+)["'`],\s*metadata:\{[^}]*\},\s*name:\s*["'`](BookmarkAdd|BookmarkDelete|TweetDetail|AboutAccountQuery)["'`],\s*operationKind:\s*["'`](mutation|query)["'`]/g;
 const MODULE_ASSET = /^\/x-web\/(?:x-web\/)?(?:entry-client-[\w-]+|assets\/[\w-]+)\.js$/;
 const STATIC_IMPORT = /\b(?:from|import)\s*["'](\.\/(?:assets\/)?[\w-]+\.js)["']/g;
 const OPERATION_ID = /^[\w-]{1,80}$/;
@@ -33,6 +40,21 @@ export interface OperationDefinition {
   providers?: Record<string, boolean> | undefined;
 }
 
+/**
+ * Relay operations X only loads on demand (their bundle is never among the ones discovery reads). A Relay id is the
+ * hash of the query text, so it holds until X changes the query; the id the page itself uses, when seen, wins.
+ */
+const ON_DEMAND: Readonly<Record<string, OperationDefinition>> = {
+  [ABOUT_OPERATION]: {
+    id: 'R6gGgMGsdart9aosWYQybw',
+    relay: true,
+    providers: { __relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider: true },
+  },
+};
+
+/** Relay queries sent with the variables of the page plus the provider flags X expects. */
+const RELAY_QUERIES = new Set(['TweetDetail', ABOUT_OPERATION]);
+
 export interface OperationCatalog {
   bearer: string | undefined;
   operations: Map<string, OperationDefinition>;
@@ -42,12 +64,32 @@ export type XErrorCode = 'unavailable' | 'session' | 'limited' | 'server';
 
 export class XRequestError extends Error {
   readonly code: XErrorCode;
+  /** When X says the limit resets (ms since the epoch), for `limited` errors that carry X's rate headers. */
+  readonly retryAt: number | undefined;
 
-  constructor(code: XErrorCode, message: string) {
+  constructor(code: XErrorCode, message: string, retryAt?: number) {
     super(message);
     this.name = 'XRequestError';
     this.code = code;
+    this.retryAt = retryAt;
   }
+}
+
+/** X's rate window for one operation, from the `x-rate-limit-*` headers of its last response. */
+export interface RateWindow {
+  remaining: number;
+  /** End of the window, ms since the epoch. */
+  resetAt: number;
+}
+
+/** Reads X's rate headers; undefined when the response has none (or the browser hides them). */
+export function rateWindow(headers: Headers, now = Date.now()): RateWindow | undefined {
+  const remaining = Number(headers.get('x-rate-limit-remaining') ?? Number.NaN);
+  const reset = Number(headers.get('x-rate-limit-reset') ?? Number.NaN);
+  if (!Number.isInteger(remaining) || remaining < 0 || !Number.isFinite(reset)) return undefined;
+  // Seconds since the epoch; a window never lasts more than a day.
+  const resetAt = Math.min(reset * 1000, now + 86_400_000);
+  return resetAt > now ? { remaining, resetAt } : undefined;
 }
 
 export const isXRequestError = (error: unknown): error is XRequestError => error instanceof XRequestError;
@@ -158,15 +200,20 @@ export interface XClient {
   remember(operation: ObservedOperation): void;
   /** GET an allowlisted query. Resolves undefined on any failure. */
   query(name: string, variables: Variables): Promise<unknown>;
+  /** GET an allowlisted query. Rejects with an {@link XRequestError} so callers can back off when X limits them. */
+  read(name: string, variables: Variables): Promise<unknown>;
   /** Conversation of a post (first page or `cursor`). Falls back to the server-rendered page for the first page. */
   detail(id: string, cursor?: string): Promise<unknown>;
   /** POST an allowlisted mutation and require X's acknowledgement. */
   mutate(name: string, variables: Variables): Promise<unknown>;
+  /** X's current rate window for an operation, when its last response said (and the window is still open). */
+  rate(name: string): RateWindow | undefined;
 }
 
 export function createXClient(): XClient {
   const observed = new Map<string, OperationDefinition>();
   const pendingDetails = new Map<string, Promise<unknown>>();
+  const rates = new Map<string, RateWindow>();
   let discovery: Promise<OperationCatalog | null> | undefined;
   let scannedAt = 0;
 
@@ -212,7 +259,9 @@ export function createXClient(): XClient {
     if (!csrf) throw new XRequestError('session', 'Sign in to X to continue.');
     const modern = BOOKMARK_OPERATIONS[name];
     const definition = (catalog: OperationCatalog | null | undefined, operation: string | undefined) =>
-      operation === undefined ? undefined : (observed.get(operation) ?? catalog?.operations.get(operation));
+      operation === undefined
+        ? undefined
+        : (observed.get(operation) ?? catalog?.operations.get(operation) ?? ON_DEMAND[operation]);
     const currentScan = discovery ?? scan();
     let catalog = await currentScan;
     if (currentScan !== discovery) catalog = (await discovery) ?? null;
@@ -248,6 +297,11 @@ export function createXClient(): XClient {
         queryId: operation.id,
         variables: relayBookmark ? { postId: variables.tweet_id } : variables,
       });
+    } else if (relay && name === ABOUT_OPERATION) {
+      url.searchParams.set(
+        'variables',
+        JSON.stringify({ ...ON_DEMAND[ABOUT_OPERATION]?.providers, ...operation.providers, screenName: variables.screenName }),
+      );
     } else {
       const detail = relay && name === 'TweetDetail';
       url.searchParams.set(
@@ -269,7 +323,11 @@ export function createXClient(): XClient {
       if (operation.toggles) url.searchParams.set('fieldToggles', operation.toggles);
     }
     const response = await fetch(url, options);
-    if (response.status === 429) throw new XRequestError('limited', 'X is rate limiting requests. Try again in a moment.');
+    const window = rateWindow(response.headers);
+    if (window) rates.set(name, window);
+    if (response.status === 429) {
+      throw new XRequestError('limited', 'X is rate limiting requests. Try again in a moment.', window?.resetAt);
+    }
     if (!response.ok) {
       const code = [400, 401, 403, 404].includes(response.status) ? 'unavailable' : 'server';
       throw new XRequestError(code, 'X could not complete this request.');
@@ -298,7 +356,7 @@ export function createXClient(): XClient {
       if ((!QUERY_OPERATIONS.has(name) && !MUTATION_OPERATIONS.has(name)) || !OPERATION_ID.test(id)) return;
       // The page can only suggest an id and read feature flags. Routes and writes remain allowlisted.
       let providers: Record<string, boolean> | undefined;
-      if (relay && name === 'TweetDetail' && typeof variables === 'string' && variables.length <= 18000) {
+      if (relay && RELAY_QUERIES.has(name) && typeof variables === 'string' && variables.length <= 18000) {
         try {
           providers = detailProviders(JSON.parse(variables));
         } catch {
@@ -307,14 +365,23 @@ export function createXClient(): XClient {
       }
       observed.set(name, {
         id,
-        relay: relay === true && (name === 'TweetDetail' || bookmarkDirection(name) !== undefined),
+        relay: relay === true && (RELAY_QUERIES.has(name) || bookmarkDirection(name) !== undefined),
         providers,
         features: typeof features === 'string' && features.length < 18000 ? features : '{}',
         toggles: typeof toggles === 'string' && toggles.length < 8000 ? toggles : '{}',
       });
     },
+    rate(name) {
+      const window = rates.get(name);
+      return window && window.resetAt > Date.now() ? window : undefined;
+    },
     query(name, variables) {
       return request(name, variables, 'GET').catch(() => undefined);
+    },
+    read(name, variables) {
+      return request(name, variables, 'GET').catch((error: unknown) => {
+        throw isXRequestError(error) ? error : new XRequestError('server', 'X could not complete this request.');
+      });
     },
     detail(id, cursor) {
       if (!isPostId(id)) return Promise.resolve(undefined);

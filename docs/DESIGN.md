@@ -6,9 +6,11 @@
 - Matte black, graphite, off-white and neutral greys; thin borders; compact but airy proportions; flat surfaces with
   very light depth only where it helps (popovers, overlays on video).
 - The three stacked cards with a play triangle are the official mark. The grey gradients of the mark are part of
-  the logo; the interface itself uses no colored gradients.
+  the logo; the interface itself uses no colored gradients. The one exception is the ambient light of cinema mode,
+  which takes its colors from the video itself.
 - Ice blue `#85B7D1` is a marketing accent (README banner, social preview) and never appears in the interface.
-  Status and social colors stay semantic (connection, error, like, repost, bookmark, speed below/above 1×).
+  Status and social colors stay semantic (connection, error, like, repost, bookmark, speed below/above 1×). A post
+  action previews its color on hover (icon and a faint tint), then keeps it only while the state is real on X.
 
 ## Tokens
 
@@ -19,7 +21,7 @@ page.
 | Group | Tokens |
 | --- | --- |
 | Palette | `background #0F0F0F`, `surface #161616`, `surface-elevated #1C1C1C` (menus), `control #1F1F1F`, `control-hover` / `selected #272727`, `border #2B2B2B`, `text #F1F1F1`, `text-secondary #ABABAB`, `text-muted #8F8F8F`, `action #F1F1F1` on `action-text #0F0F0F` (light theme in the same file) |
-| Semantic | `success`, `danger`, `warning`, `like`, `repost`, `bookmark` (X's own pink, green and blue, only for a post's real state on X), `speed-slow`, `speed-fast` |
+| Semantic | `success`, `danger`, `warning`, `like`, `repost`, `bookmark` (X's own pink, green and blue: a post's real state on X, and the hover preview of its action), `speed-slow`, `speed-fast` |
 | Video | `video`, `video-bar`, `video-border`, `video-text`, `video-muted`, `video-track` — dark in every theme |
 | Type | `font` (Inter when installed, then the system UI font), `font-mono`, sizes `text-xs`…`text-xl`, weights |
 | Geometry | radii `xs`…`xl`, `control` (6px), `badge` (4px), `pill`; spacing `space-1`…`space-8`; `gutter` (24px page margin); control heights; `touch` (44px); icons `icon-sm`/`md`/`lg` (16/18/20px) |
@@ -38,6 +40,11 @@ No web font is shipped: Inter is used when it is installed, otherwise the platfo
 | --- | --- | --- |
 | Popup | React (`apps/extension/src/entrypoints/popup`) | Primary white action, rows for mini player / mobile remote / external screen; each relay row opens its own page with a back bar, so the popup never scrolls (Chrome caps it at 600px) |
 | Player and mini player | Vanilla TypeScript in a Shadow DOM (`apps/extension/src/player-view`) | Updated at media rate and moved into Document Picture-in-Picture; markup helpers in `markup.ts`. Wide: flat header, stage with its transport, post under the stage, side column with Up next / Replies / History tabs. Narrow and mini player: the same regions stacked, the panel area collapsible |
+| Post under the stage | `template.ts`, `player.css` | Author row (avatar opening the profile card, name, verified mark, `@handle · place · date`) with the X actions on the right: like / repost / bookmark as one segmented control, then copy link and Open on X. The text below in a flat description card (two lines, the whole card expands it) |
+| Profile card | `profile.ts` | Shared by the post author and reply authors: banner (or the photo washed into color when there is none), photo over its edge, View profile, names, bio, facts (where X places the account, profile location, join date, connection source), following and followers |
+| Check marks | `profile.ts` (`verifiedMark`), `--sk-verified*` tokens | X's own colors: a filled rosette with a white tick, blue for people, gold for organizations, grey for governments |
+| Translate | `translate.ts` | A quiet text button under text in another language ("Translate", then "Translated · original language · Show original"); the browser's on-device translator, with its download progress; a failure says so and offers to try again, with a Google Translate link as a last resort |
+| Ambient light | `ambient.ts` | Cinema mode only, inside the stage: the bars beside the picture take its colors (the whole picture scaled to cover the stage, blurred until only color remains, dimmed). One tiny canvas, frames blended over time, no pixel read back; nothing outside the stage is tinted |
 | Popovers | `packages/ui/src/overlays.ts` (Floating UI) | Settings, speed, quality, mini player size, auto-scroll speed, shortcuts, profile card |
 | Press and hold | `packages/ui/src/hold.ts` | ½× / 2× hold on desktop and phone; releases on pointerup, pointercancel, blur and focus loss |
 | Phone remote | React + Zustand (`apps/remote`) | Bottom tab bar, cards, native `<dialog>` as bottom sheet |
@@ -51,10 +58,10 @@ Shapes: slightly rounded rectangles, never capsules. Compact controls (transport
 `radius-control`; 36–44px buttons, list rows and thumbnails `radius-md`; the video stage and menus `radius-lg`;
 small labels (`Author`, counts) `radius-badge`. Icon-only buttons are squares. Circles stay for avatars, status dots,
 switch thumbs and slider handles; pills only for switch tracks. Tabs are underlined; switches carry their state by
-position and track, not color alone. Read-only counts (reply likes) are plain text with an icon, never buttons.
+position and track, not color alone. Replies carry the same actions as the post (like, repost, bookmark with their counts, reply on X) as quiet ghost buttons that take the action's color on hover.
 
-Interactive states change the fill only, never the size: hover (`control-hover`, `video-control-hover` on the
-transport), pressed (`control-active`), selected (`aria-pressed`/`aria-expanded`), `:focus-visible` outline using
+Interactive states change the fill only, never the size: hover (`control-hover`; on the transport a lit fill with a
+hairline, a brighter icon that lifts slightly and settles when pressed), pressed (`control-active`), selected (`aria-pressed`/`aria-expanded`), `:focus-visible` outline using
 `--sk-focus` (light on the video in both themes), disabled (opacity), busy (`aria-busy`). Transitions use
 `duration-fast` and stop with reduced motion. Touch targets are at least 44px on the phone remote.
 

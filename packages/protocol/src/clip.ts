@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { boundedText, counter, handle, imageURL, record, videoURL } from './values';
+import { boundedText, counter, handle, imageURL, languageTag, record, videoURL } from './values';
 
 export interface VideoVariant {
   url: string;
@@ -34,6 +34,8 @@ export interface Clip {
   name?: string;
   avatar?: string;
   text?: string;
+  /** Language of `text` as the platform detected it (BCP 47, lowercase). */
+  lang?: string | undefined;
   date?: string;
   replyCount?: number | undefined;
   stats?: PostStats;
@@ -94,6 +96,7 @@ export function acceptClip(value: unknown): Clip | null {
     poster: imageURL(input.poster),
     avatar: imageURL(input.avatar),
     text: boundedText(input.text, 18000),
+    lang: languageTag(input.lang),
     date: boundedText(input.date, 80),
     replyCount: counter(input.replyCount),
     stats: sanitizeStats(input.stats),

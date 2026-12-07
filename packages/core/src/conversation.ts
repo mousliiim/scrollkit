@@ -8,19 +8,37 @@ import { readFlag, readSetting, type SettingName, saveSetting } from '@scrollkit
 const PHONE_PAGE = 24;
 const MAX_THREADS = 48;
 
-export interface ConversationReply {
-  id: string;
-  nested: boolean;
-  text: string;
+/** Public profile of an account as the platform shows it next to a post or a reply. */
+export interface AccountIdentity {
   handle: string;
   name: string;
   avatar: string;
-  date: string;
   bio: string;
   followers?: number | undefined;
+  following?: number | undefined;
+  /** Account creation date ('' or absent when unknown). */
+  joined?: string | undefined;
+  /** Free-text location written on the profile. */
+  location?: string | undefined;
+  verified?: boolean | undefined;
+  /** Kind of check mark when it is not the usual one: X shows organizations in gold, governments in grey. */
+  verifiedType?: 'business' | 'government' | undefined;
+  /** Profile banner image. */
+  banner?: string | undefined;
+}
+
+export interface ConversationReply extends AccountIdentity {
+  id: string;
+  nested: boolean;
+  text: string;
+  /** Language of `text` as the platform detected it (BCP 47, lowercase). */
+  lang?: string | undefined;
+  date: string;
   likeCount?: number | undefined;
   repostCount?: number | undefined;
   bookmarkCount?: number | undefined;
+  /** The reply's own state on X for the signed-in account (liked, reposted, bookmarked) and its counts. */
+  stats?: PostStats | undefined;
 }
 
 export interface ReplyPage {
@@ -34,7 +52,7 @@ export interface ReplySource {
     id: string,
     cursor: string | undefined,
     known: ReadonlyMap<string, unknown>,
-  ): Promise<{ page: ReplyPage | null; stats?: PostStats | undefined }>;
+  ): Promise<{ page: ReplyPage | null; stats?: PostStats | undefined; author?: AccountIdentity | undefined }>;
 }
 
 /** What the conversation needs from the player view. */

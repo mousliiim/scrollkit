@@ -7,8 +7,9 @@ must keep, and how each one is verified.
 
 | Data | Where it lives | Notes |
 | --- | --- | --- |
-| Player preferences (`quality`, `auto-next`, `captions`, `pip-size`, `video-fit`, `split`, `theme`, `auto-replies`, `replies-speed`, `cinema`, fullscreen comment settings) | x.com `localStorage`, `scrollkit:*` | Survive reinstalling the extension (the site's storage outlives the extension id). |
+| Player preferences (`quality`, `auto-next`, `captions`, `captions-translate`, `translate-to`, `pip-size`, `video-fit`, `split`, `theme`, `auto-replies`, `replies-speed`, `cinema`, fullscreen comment settings) | x.com `localStorage`, `scrollkit:*` | Survive reinstalling the extension (the site's storage outlives the extension id). |
 | Watch history (`scrollkit:watched[:<account>]`) | x.com `localStorage` + `chrome.storage.local` (`history:watched*`) | 14 days, at most 1600 entries per account. |
+| Where accounts are based | `chrome.storage.local` (`scrollkit-account-about`) | "About this account" answers by handle: two weeks, a day for "none", at most 2000 accounts. |
 | Language | `chrome.storage.local` (`scrollkit-language`) | Chrome gives each unpacked folder its own extension id and storage: loading ScrollKit from another folder starts from the browser language. |
 | Remote/screen language | relay origin `localStorage` (`scrollkit-language`) | |
 | Remote tab | `chrome.storage.session` (`scrollkitRemoteTab`) | Session data. |
@@ -171,6 +172,13 @@ Playwright against the synthetic x.com and an in-process relay) or "manual" when
 | F72 | Optional HTTPS for the local network (`--tls-cert`, `--tls-key`) | unit (tls) |
 | F73 | Side column with Up next / Replies / History tabs (ARIA tabs, arrow keys); Up next lists the loaded next videos of the feed with their source and the autoplay switch | e2e player + watch-layout (focus, replies scroll, transport widths) + screenshot suite |
 | F74 | Cinema mode (`C`), remembered in `scrollkit:cinema`; hidden in narrow windows, the mini player and fullscreen (`C` does nothing there); the settings menu repeats Autoplay while the column is hidden | e2e player |
+| F75 | Ambient light in cinema mode: the bars beside the picture take its blurred colors, inside the stage only; fades with cinema | e2e player (state) + screenshot suite; look manual |
+| F78 | Like, repost and bookmark replies from the player (same post actions as the video's post, state read from the conversation); reply opens X's composer | e2e player |
+| F76 | Where accounts are based (X "About this account"): post author row, reply headers, profile card; looked up automatically for the first six replies of a post, then only for a reply the reader points at, focuses or opens (auto-scroll alone asks nothing), paced, saved two weeks; replies keep to a budget and leave X's last requests to profile cards; a rate limit waits for X's reset and resumes on its own; places X flags as possibly inaccurate are marked | unit about + e2e player |
+| F79 | X's check marks: blue (people), gold (organizations), grey (governments), next to the post author, reply authors and in the profile card | e2e player + screenshot suite |
+| F81 | Captions menu: off, original language, or translated into the reader's translation language (any language Chrome's translator handles, chosen there; the browser's language by default), nearest cues first; the original text stays when translation fails | unit caption-translate + e2e player |
+| F80 | Translate a post's description or a reply written in another language than the player's, with the browser's on-device translator (shown only when the browser has one) | unit translate + e2e player |
+| F77 | Profile card for the post author and reply authors: banner, verified mark, bio, place, profile location, join date, connection source, following and followers | e2e player + screenshot suite |
 
 ## Manual verification still needed
 

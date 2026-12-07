@@ -67,6 +67,32 @@ test('the launcher opens the vertical player on a playing video with its post', 
   await expect.poll(() => site.requests.some(request => request.name === 'TVHomeMixer')).toBe(true);
 });
 
+test('the subtitles menu shows X subtitles in their language and the page keeps running', async () => {
+  const cc = player().locator('[data-menu="captions"]');
+  // Only some fixture videos have subtitles: move on until one does.
+  await expect(async () => {
+    if (!(await cc.isVisible())) await page.keyboard.press('ArrowDown');
+    await expect(cc).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
+  await cc.click();
+  await player().locator('[data-action="caption-mode"][data-value="original"]').click();
+  await expect(cc).toHaveAttribute('aria-pressed', 'true');
+  const showing = () =>
+    activeVideo().evaluate((video: HTMLVideoElement) =>
+      [...video.textTracks].filter(track => track.mode === 'showing').map(track => [track.language, track.cues?.length ?? 0]),
+    );
+  await expect.poll(showing).toEqual([['ru', 10]]);
+  // Showing subtitles once froze the page (a loop asking for the same track): the page must still answer.
+  for (let check = 0; check < 3; check++) {
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)), undefined);
+  }
+  await cc.click();
+  await expect(player().locator('[data-action="caption-mode"][data-value="original"] span')).toHaveText('Russian (original)');
+  await player().locator('[data-action="caption-mode"][data-value="off"]').click();
+  await expect(cc).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(showing).toEqual([]);
+});
+
 test('keyboard shortcuts drive playback, speed, framing, theme and help', async () => {
   const first = await activeIndex();
   await page.keyboard.press('ArrowDown');
@@ -123,6 +149,9 @@ test('preferences are stored under the scrollkit: keys', async () => {
   const width = (await player().locator('#video-stage').boundingBox())?.width ?? 0;
   await page.keyboard.press('c');
   await expect(player()).toHaveAttribute('data-cinema', '');
+  // Ambient light: the colors of the playing video light the bars and the page around the stage.
+  await expect(player()).toHaveAttribute('data-ambient', '');
+  await expect(player().locator('.ambient')).toHaveCSS('opacity', '1');
   await expect(player().locator('.side')).toBeHidden();
   expect((await player().locator('#video-stage').boundingBox())?.width ?? 0).toBeGreaterThan(width);
   expect(await page.evaluate(() => localStorage.getItem('scrollkit:cinema'))).toBe('true');
@@ -139,8 +168,85 @@ test('preferences are stored under the scrollkit: keys', async () => {
   await page.keyboard.press('c');
   await expect(player().locator('#menu-appearance [data-action="auto-next"]')).toBeHidden();
   await expect(player()).not.toHaveAttribute('data-cinema', '');
+  await expect(player()).not.toHaveAttribute('data-ambient', '');
   // The replies tab opens the conversation again for the next scenarios.
   await page.locator('#scrollkit-player .panel-tab[data-action="replies"]').click();
+});
+
+test('replies show where accounts are based and avatars open a profile card', async () => {
+  const replies = player().locator('.reply-list > li');
+  await expect(replies.first()).toBeVisible();
+  // "About this account" is read for the replies on screen, once per account.
+  const japan = replies.filter({ hasText: 'A fixture reply' }).locator('.account-origin');
+  await expect(japan).toHaveText('Japan');
+  await expect(japan).toHaveAttribute('title', 'Account based in Japan');
+  const french = replies.filter({ hasText: 'Une autre réponse de test' });
+  const doubtful = french.locator('.account-origin');
+  await expect(doubtful).toHaveText('North America');
+  await expect(doubtful).toHaveAttribute('data-accurate', 'false');
+  // X's check marks, in its current format: gold for organizations.
+  await expect(french.locator('.verified-mark')).toHaveAttribute('data-kind', 'business');
+  await expect(french.locator('.verified-mark')).toHaveAttribute('title', 'Verified organization');
+  await expect(replies.first().locator('.verified-mark')).toHaveCount(0);
+  // Text in another language than the player's offers the browser's translator, when the browser has one.
+  const translator = await page.evaluate(() => 'Translator' in globalThis);
+  const frenchToggle = french.locator('.translate-toggle');
+  const englishToggle = replies.first().locator('.translate-toggle');
+  if (!translator) {
+    await expect(french.locator('.translate')).toHaveCount(0);
+  } else {
+    // The button shows its whole label, in every language (it once shrank to "Trad…"), and follows the settings.
+    const unclipped = (button: typeof frenchToggle) =>
+      button.evaluate(element => element.scrollWidth <= element.clientWidth + 1 && element.clientWidth > 40);
+    await expect(frenchToggle).toBeVisible();
+    await expect(frenchToggle).toHaveText('Translate');
+    expect(await unclipped(frenchToggle)).toBe(true);
+    await expect(englishToggle).toBeHidden();
+    // The translation language is the reader's own (here French), whatever the player's language.
+    await page.evaluate(() => localStorage.setItem('scrollkit:translate-to', 'fr'));
+    await session.worker.evaluate(() => chrome.storage.local.set({ 'scrollkit-language': 'fr' }));
+    await expect(englishToggle).toBeVisible();
+    await expect(englishToggle).toHaveText('Traduire');
+    expect(await unclipped(englishToggle)).toBe(true);
+    await expect(frenchToggle).toBeHidden();
+    await page.evaluate(() => localStorage.removeItem('scrollkit:translate-to'));
+    await session.worker.evaluate(() => chrome.storage.local.set({ 'scrollkit-language': 'en' }));
+    await expect(frenchToggle).toBeVisible();
+    await expect(englishToggle).toBeHidden();
+  }
+  const lookups = site.requests.filter(request => request.name === 'AboutAccountQuery');
+  expect(lookups.filter(request => request.url.searchParams.get('variables')?.includes('"replier"'))).toHaveLength(1);
+
+  // Replies can be liked, reposted and bookmarked from the player, like the post.
+  const like = replies.first().locator('.reply-action[data-kind="like"]');
+  await expect(like).toHaveText('3');
+  await like.click();
+  await expect(like).toHaveAttribute('aria-pressed', 'true');
+  await expect(like).toHaveText('4');
+  const replyLike = site.requests.find(request => request.name === 'FavoriteTweet');
+  expect(replyLike?.body).toMatchObject({ variables: { tweet_id: '5001' } });
+  await expect(replies.first().locator('.reply-action[data-kind="reply"]')).toHaveAttribute(
+    'href',
+    'https://x.com/intent/post?in_reply_to=5001',
+  );
+
+  await replies.first().locator('.avatar-trigger').click();
+  const card = player().locator('.profile-card');
+  await expect(card).toBeVisible();
+  await expect(card.locator('.profile-handle')).toHaveText('@replier');
+  await expect(card.locator('.profile-origin')).toHaveText('Based in Japan');
+  await expect(card.locator('.profile-following')).toHaveText('300 Following');
+  await expect(card.locator('.profile-followers')).toHaveText('45 Followers');
+  await expect(card.locator('.profile-open')).toHaveAttribute('href', 'https://x.com/replier');
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+
+  // The post author has a card too, completed by the conversation.
+  await player().locator('.post-avatar').click();
+  await expect(card).toBeVisible();
+  await expect(card.locator('.profile-bio')).toHaveText(/fixture profile/);
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
 });
 
 test('up next lists the following videos of the feed and plays one', async () => {
@@ -184,7 +290,7 @@ test('replies load from X and post actions update after confirmation', async () 
   await expect(like).toHaveAttribute('aria-pressed', 'false');
   await like.click();
   await expect(like).toHaveAttribute('aria-pressed', 'true');
-  const mutation = site.requests.find(request => request.name === 'FavoriteTweet');
+  const mutation = site.requests.findLast(request => request.name === 'FavoriteTweet');
   expect(mutation?.method).toBe('POST');
   expect(mutation?.body).toMatchObject({ variables: { tweet_id: expect.stringMatching(/^\d+$/) } });
   for (const action of ['repost', 'bookmark']) {

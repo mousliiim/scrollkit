@@ -60,6 +60,10 @@
   --sk-like: #f91880;
   --sk-repost: #00ba7c;
   --sk-bookmark: #1d9bf0;
+  /* X's check marks: people (blue), organizations (gold), governments (grey). */
+  --sk-verified: #1d9bf0;
+  --sk-verified-business: #e2b719;
+  --sk-verified-government: #829aab;
   --sk-speed-slow: #baa8ed;
   --sk-speed-fast: #f1ac71;
 
@@ -152,6 +156,9 @@
   --sk-like: #d0105f;
   --sk-repost: #00805a;
   --sk-bookmark: #1477c4;
+  --sk-verified: #1d9bf0;
+  --sk-verified-business: #c99a06;
+  --sk-verified-government: #6b8396;
   --sk-speed-slow: #6a50b3;
   --sk-speed-fast: #985023;
 }

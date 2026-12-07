@@ -5,7 +5,15 @@ and, if you use the phone remote or an external screen, in a relay on your own c
 
 - **X pages.** On `https://x.com/*`, the extension reads X's own timeline responses in the page to find playable
   videos and post details, and requests related videos, search results, replies and profile pictures from X and X's
-  media servers with the session already open in your browser. It never stores your X credentials.
+  media servers with the session already open in your browser. For the authors on screen (the post's author, the
+  replies you can see, a profile card you open), it reads X's "About this account" panel to show where X places the
+  account. These public answers (country or region, connection source) are kept for two weeks in the extension's
+  own storage (`scrollkit-account-about`) so the same accounts are not asked about again, and never leave your
+  computer. It never stores your X credentials.
+- **Translation.** "Translate" under a post or a reply uses your browser's built-in on-device translator: the text is
+  translated on your computer and is not sent anywhere. The browser may download a language model the first time.
+  Only when the browser cannot translate does a "Google Translate" link appear; selecting it opens the text in
+  Google Translate in a new tab.
 - **Post actions.** Likes, reposts and bookmarks are sent to X only when you select them, from the player or the phone.
 - **Preferences.** Quality, theme, framing, mini-player size, autoplay, captions, replies auto-scroll and its speed,
   and on-screen comment settings are stored in the x.com site storage (`scrollkit:` keys). A bounded watch history

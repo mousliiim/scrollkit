@@ -14,7 +14,17 @@
   sets the pace; scrolling the list yourself pauses auto-scroll for a few seconds. **History** (`H`) lists the
   videos watched in this session.
 - **Cinema mode**: press `C` or the wide rectangle in the controls. The video takes the full width; ScrollKit
-  remembers the choice. The settings menu then repeats the **Autoplay** switch of the hidden column.
+  remembers the choice. The colors of the video fill the bars beside it. The settings menu
+  then repeats the **Autoplay** switch of the hidden column.
+- **Authors**: select the author's photo under the video, or a photo in the replies, to see their profile (bio,
+  followers, join date). Next to the dates, a globe shows where X places the account (country or region); a small
+  shield marks a place X says may not be accurate. Check marks keep X's colors: blue, gold for organizations, grey
+  for governments.
+- **Replies**: like, repost or bookmark a reply right in the panel; the bubble opens X to answer it.
+- **Translate**: under a post or a reply in another language, **Translate** uses Chrome's built-in translator, on
+  your computer. The first time for a language, Chrome downloads it (the progress shows on the button).
+- **Subtitles**: the CC button opens a menu: off, the original language, or **Translated into** a language you pick
+  (your browser's language by default). That language is also used by the **Translate** buttons.
 - **Mini player**: press `P` or the mini player button in the controls. Its size can be changed from the settings (`Z`).
 - **Settings**: the gear opens quality, download, mini player size, theme, language and shortcuts.
 

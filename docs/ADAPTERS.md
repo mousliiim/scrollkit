@@ -39,7 +39,15 @@ interface PlatformAdapter {
 ### Capabilities
 
 `playback`, `navigation`, `discovery`, `search`, `shuffle`, `comments`, `auto-scroll`, `like`, `repost`,
-`bookmark`, `download`, `share`, `external-playback`, `captions`, `quality`.
+`bookmark`, `download`, `share`, `external-playback`, `captions`, `quality`, `account-about`.
+
+`account-about` means the platform says where an account is based (country or region). The X adapter reads it
+with `AboutAccountQuery` through `createAboutSource(client, { store })`: one account at a time, paced, saved two
+weeks in the given store, urgent lookups (an opened profile card, the post author) first. Lookups for replies keep
+to a budget and leave X's last few requests (from its `x-rate-limit-*` headers, when the browser exposes them) to
+urgent ones; after a rate limit, lookups wait for X's reset (or back off) and resume on their own. The view asks
+for the first replies of a post, then only for those the reader points at. Clips and replies carry the `lang` X
+detected, which the player uses to offer a translation.
 
 Interfaces show a control only when the active platform declares it. The phone remote already does this: the
 desktop reports `platform: { id, name, capabilities }` in its status and the phone hides the Discover, Replies and

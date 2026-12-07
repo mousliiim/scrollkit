@@ -93,6 +93,10 @@ export interface MediaDeck {
   autoNext(): boolean;
   captions(): CaptionsState;
   toggleCaptions(): void;
+  /** Turns captions on or off (when the active clip has some). */
+  setCaptions(enabled: boolean): void;
+  /** Asks the caption source again for every mounted clip (its choice of track changed, e.g. a translation). */
+  reloadCaptions(): void;
   togglePlay(): void;
   seek(time: number): void;
   scrub(change: number): void;
@@ -123,6 +127,10 @@ interface Slide {
   captionTrack?: TextTrack | undefined;
   captionSource?: string | undefined;
   captionJob?: Promise<void> | undefined;
+  /** The track came from the caption source: never fall back to the video's other tracks after a reload. */
+  captionLoaded?: boolean;
+  /** The track the caption source just loaded, adopted by the next `updateCaptions`. */
+  loadedTrack?: TextTrack | undefined;
 }
 
 export function createMediaDeck(
@@ -148,6 +156,8 @@ export function createMediaDeck(
   let autoNext = readFlag('auto-next');
   let waitingForNext: HTMLVideoElement | undefined;
   let showCaptions = readFlag('captions');
+  /** Bumped by `reloadCaptions`: loads started before it are stale. */
+  let captionGeneration = 0;
   let rate = 1;
   let previewRate: number | undefined;
   let muted = false;
@@ -436,7 +446,8 @@ export function createMediaDeck(
 
   function updateCaptions(slide: Slide | undefined): void {
     const element = slide?.video;
-    const textTrack = element && (slide.captionTrack ?? embeddedCaptions(element));
+    const textTrack =
+      element && (slide.captionTrack ?? slide.loadedTrack ?? (slide.captionLoaded ? undefined : embeddedCaptions(element)));
     if (slide && textTrack) {
       textTrack.mode = showCaptions ? 'showing' : 'disabled';
       if (slide.captionTrack !== textTrack) textTrack.addEventListener('cuechange', onSync, { signal: slide.listeners.signal });
@@ -457,18 +468,45 @@ export function createMediaDeck(
           }
         });
     } else if (slide.captionSource && showCaptions) {
-      slide.captionJob = captionSource
+      const generation = captionGeneration;
+      const job: Promise<void> = captionSource
         .load(element, slide.captionSource)
         .catch(() => undefined)
         .then(loaded => {
+          if (generation !== captionGeneration) {
+            // Reloaded meanwhile: this answer is stale, the slide asks again.
+            if (loaded) {
+              // The source may hand the same track out again: never hide the one now shown.
+              if (loaded !== slide.captionTrack) loaded.mode = 'disabled';
+              slide.captionLoaded = true;
+            }
+            if (slide.captionJob === job) slide.captionJob = undefined;
+            if (active() === slide) updateCaptions(slide);
+            return;
+          }
           if (!loaded) slide.captionSource = '';
+          else {
+            slide.captionLoaded = true;
+            slide.loadedTrack = loaded;
+          }
           slide.captionJob = undefined;
           if (active() === slide) {
             updateCaptions(slide);
             onSync();
           }
         });
+      slide.captionJob = job;
     }
+  }
+
+  function setCaptions(enabled: boolean): void {
+    const slide = active();
+    if (!slide?.captionTrack && !slide?.captionSource) return;
+    if (showCaptions === enabled) return;
+    showCaptions = enabled;
+    saveSetting('captions', showCaptions);
+    updateCaptions(slide);
+    onSync();
   }
 
   function togglePlay(): void {
@@ -560,11 +598,19 @@ export function createMediaDeck(
       };
     },
     toggleCaptions() {
-      const slide = active();
-      if (!slide?.captionTrack && !slide?.captionSource) return;
-      showCaptions = !showCaptions;
-      saveSetting('captions', showCaptions);
-      updateCaptions(slide);
+      setCaptions(!showCaptions);
+    },
+    setCaptions,
+    reloadCaptions() {
+      captionGeneration++;
+      for (const slide of mounted.values()) {
+        if (!slide.captionLoaded || !slide.captionTrack) continue;
+        slide.captionTrack.mode = 'disabled';
+        slide.captionTrack = undefined;
+        slide.loadedTrack = undefined;
+        slide.captionJob = undefined;
+      }
+      updateCaptions(active());
       onSync();
     },
     togglePlay,

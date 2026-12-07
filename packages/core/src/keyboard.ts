@@ -2,6 +2,7 @@
 
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown', ' ']);
 const REPEATABLE = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'j', 'k']);
+const TAB_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End']);
 const FOCUSABLE = 'button, input, a[href], [tabindex="0"]';
 
 export type ShortcutCommands = Record<string, (event: KeyboardEvent) => void>;
@@ -16,6 +17,17 @@ export interface KeyboardView {
 
 const isElement = (value: EventTarget | undefined): value is Element =>
   typeof value === 'object' && value !== null && 'closest' in value && 'matches' in value;
+
+/**
+ * Reached by Tab in the browser's own order: shown, enabled, not inert and not taken out of the sequence (roving
+ * tabs keep `tabindex="-1"` on the tabs that are not selected). The trap's edges must be the native sequence's
+ * edges, or Tab leaves the dialog from its real last element.
+ */
+const isTabbable = (element: HTMLElement): boolean =>
+  element.tabIndex >= 0 &&
+  !('disabled' in element && element.disabled === true) &&
+  !element.closest('[inert]') &&
+  element.checkVisibility({ visibilityProperty: true });
 
 export function handlePlayerKeys(
   event: KeyboardEvent,
@@ -32,11 +44,7 @@ export function handlePlayerKeys(
   }
   const menu = view.menuFocusables();
   if (event.key === 'Tab' && (menu || (!floating && !view.shadow.fullscreenElement))) {
-    const focusable =
-      menu ??
-      [...view.shadow.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        element => !('disabled' in element && element.disabled === true) && element.checkVisibility({ visibilityProperty: true }),
-      );
+    const focusable = menu ?? [...view.shadow.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(isTabbable);
     const edge = event.shiftKey ? focusable[0] : focusable.at(-1);
     if (!focusable.some(element => element === target) || target === edge) {
       event.preventDefault();
@@ -46,6 +54,8 @@ export function handlePlayerKeys(
   }
   if (event.key !== 'Escape' && target?.closest('.flyout')) return;
   if (SCROLL_KEYS.has(event.key) && target?.closest('.thread-scroll, .split')) return;
+  // Arrows, Home and End move between tabs (ARIA tabs pattern) instead of seeking or changing video.
+  if (TAB_KEYS.has(event.key) && target?.closest('[role="tablist"]')) return;
   if (
     event.key !== 'Escape' &&
     (target?.matches('input, textarea, [contenteditable]') || (event.key === ' ' && target?.matches('button, a')))

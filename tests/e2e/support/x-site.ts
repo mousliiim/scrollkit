@@ -23,6 +23,8 @@ export interface Tweet {
   reposts?: number;
   bookmarks?: number;
   clip: number;
+  /** Language of the subtitles X serves for the video (HLS master with a WebVTT rendition); none when absent. */
+  subtitles?: string;
 }
 
 export interface Reply {
@@ -31,10 +33,48 @@ export interface Reply {
   name: string;
   text: string;
   likes?: number;
+  /** The reply it answers (a nested reply); the post itself by default. */
+  parent?: string;
+  /** X date format, for example `Wed Nov 27 11:00:00 +0000 2026`. */
+  date?: string;
+  /** Language X detected ('en' by default). */
+  lang?: string;
 }
+
+/** Profile details of an account, served in conversations and by "About this account". */
+export interface Account {
+  /** Where X places the account (country or region, in English); no "About this account" data when absent. */
+  basedIn?: string;
+  /** False when X flags the location as possibly inaccurate. */
+  accurate?: boolean;
+  source?: string;
+  location?: string;
+  followers?: number;
+  following?: number;
+  verified?: boolean;
+  /** Gold (organizations) or grey (governments) check mark, sent in X's current `verification` format. */
+  verifiedType?: 'Business' | 'Government';
+  /** X date format. */
+  joined?: string;
+}
+
+export const ACCOUNTS: Record<string, Account> = {
+  alice: {
+    basedIn: 'France',
+    location: 'Lyon',
+    followers: 1200,
+    following: 80,
+    verified: true,
+    joined: 'Thu Oct 01 10:00:00 +0000 2020',
+  },
+  replier: { basedIn: 'Japan', followers: 45, following: 300 },
+  second: { basedIn: 'North America', accurate: false, source: 'United States App Store', verifiedType: 'Business' },
+};
 
 /** Data served by the synthetic site; every field defaults to the fixtures of the browser tests. */
 export interface XSiteOptions {
+  /** Profile details by handle (see {@link ACCOUNTS}). */
+  accounts?: Record<string, Account>;
   home?: Tweet[];
   mixer?: Tweet[];
   search?: Tweet[];
@@ -63,8 +103,8 @@ const STYLED_PAGE = `<style>
 </style>`;
 
 export const HOME_TWEETS: Tweet[] = [
-  { id: '1001', handle: 'alice', name: 'Alice', text: 'First fixture video', likes: 12, replies: 2, clip: 0 },
-  { id: '1002', handle: 'bob', name: 'Bob', text: 'Second fixture video', likes: 7, clip: 1 },
+  { id: '1001', handle: 'alice', name: 'Alice', text: 'First fixture video', likes: 12, replies: 2, clip: 0, subtitles: 'ru' },
+  { id: '1002', handle: 'bob', name: 'Bob', text: 'Second fixture video', likes: 7, clip: 1, subtitles: 'ru' },
   { id: '1003', handle: 'carol', name: 'Carol', text: 'Third fixture video', likes: 3, clip: 2 },
 ];
 export const MIXER_TWEETS: Tweet[] = [
@@ -79,18 +119,50 @@ export const SEARCH_TWEETS: Tweet[] = [
 const videoURL = (id: string, size: string) => `https://video.twimg.com/ext_tw_video/${id}/pu/vid/${size}/clip.mp4?tag=12`;
 const clipOf = new Map<string, number>([...HOME_TWEETS, ...MIXER_TWEETS, ...SEARCH_TWEETS].map(tweet => [tweet.id, tweet.clip]));
 
-export function tweetJSON(tweet: Tweet): unknown {
+/** The `user_results.result` of an account, with the profile details of {@link Account}. */
+function userJSON(id: string, handle: string, name: string, account: Account | undefined, bio = ''): unknown {
+  return {
+    rest_id: id,
+    ...(account?.verified && { is_blue_verified: true }),
+    ...(account?.verifiedType && { verification: { is_blue_verified: false, verified_type: account.verifiedType } }),
+    core: { screen_name: handle, name, ...(account?.joined && { created_at: account.joined }) },
+    avatar: { image_url: `https://pbs.twimg.com/profile_images/${id.replace(/^9/, '')}/face_normal.png` },
+    ...(account?.location && { location: { location: account.location } }),
+    legacy: {
+      followers_count: account?.followers ?? 120,
+      ...(account?.following !== undefined && { friends_count: account.following }),
+      description: bio,
+    },
+  };
+}
+
+function aboutJSON(account: Account | undefined, handle: string): unknown {
+  if (!account?.basedIn) return { data: { user_result_by_screen_name: { result: { core: { screen_name: handle } } } } };
+  return {
+    data: {
+      user_result_by_screen_name: {
+        result: {
+          __typename: 'User',
+          core: { screen_name: handle, ...(account.joined && { created_at: account.joined }) },
+          about_profile: {
+            account_based_in: account.basedIn,
+            location_accurate: account.accurate ?? true,
+            ...(account.source && { source: account.source }),
+            username_changes: { count: '0' },
+          },
+        },
+      },
+    },
+  };
+}
+
+export function tweetJSON(tweet: Tweet, accounts: Record<string, Account> = ACCOUNTS): unknown {
   return {
     __typename: 'Tweet',
     rest_id: tweet.id,
     core: {
       user_results: {
-        result: {
-          rest_id: `9${tweet.id}`,
-          core: { screen_name: tweet.handle, name: tweet.name },
-          avatar: { image_url: `https://pbs.twimg.com/profile_images/${tweet.id}/face_normal.png` },
-          legacy: { followers_count: 120, description: `${tweet.name}'s fixture profile` },
-        },
+        result: userJSON(`9${tweet.id}`, tweet.handle, tweet.name, accounts[tweet.handle], `${tweet.name}'s fixture profile`),
       },
     },
     legacy: {
@@ -114,6 +186,14 @@ export function tweetJSON(tweet: Tweet): unknown {
               variants: [
                 { content_type: 'video/mp4', url: videoURL(tweet.id, '720x1280'), bitrate: 2176000 },
                 { content_type: 'video/mp4', url: videoURL(tweet.id, '320x568'), bitrate: 632000 },
+                ...(tweet.subtitles
+                  ? [
+                      {
+                        content_type: 'application/x-mpegURL',
+                        url: `https://video.twimg.com/ext_tw_video/${tweet.id}/pu/pl/master.m3u8?tag=12&subs=${tweet.subtitles}`,
+                      },
+                    ]
+                  : []),
               ],
             },
           },
@@ -140,31 +220,25 @@ const timeline = (tweets: Tweet[], cursor?: string) => ({
 
 export const REPLIES: Reply[] = [
   { id: '5001', handle: 'replier', name: 'Replier', text: 'A fixture reply that is readable' },
-  { id: '5002', handle: 'second', name: 'Second', text: 'Another fixture reply' },
+  { id: '5002', handle: 'second', name: 'Second', text: 'Une autre réponse de test', lang: 'fr' },
 ];
 
-function conversation(focal: string, tweets: Tweet[], replies: Reply[]): unknown {
+function conversation(focal: string, tweets: Tweet[], replies: Reply[], accounts: Record<string, Account>): unknown {
   const reply = (item: Reply) => ({
     content: {
       itemContent: {
         tweet_results: {
           result: {
             rest_id: item.id,
-            core: {
-              user_results: {
-                result: {
-                  core: { screen_name: item.handle, name: item.name },
-                  avatar: { image_url: `https://pbs.twimg.com/profile_images/${item.id}/face_normal.png` },
-                },
-              },
-            },
+            core: { user_results: { result: userJSON(`9${item.id}`, item.handle, item.name, accounts[item.handle]) } },
             legacy: {
               id_str: item.id,
               conversation_id_str: focal,
-              in_reply_to_status_id_str: focal,
+              in_reply_to_status_id_str: item.parent ?? focal,
               full_text: item.text,
+              lang: item.lang ?? 'en',
               favorite_count: item.likes ?? 3,
-              created_at: 'Wed Nov 27 11:00:00 +0000 2026',
+              created_at: item.date ?? 'Wed Nov 27 11:00:00 +0000 2026',
             },
           },
         },
@@ -178,7 +252,7 @@ function conversation(focal: string, tweets: Tweet[], replies: Reply[]): unknown
         instructions: [
           {
             entries: [
-              ...(tweet ? [{ content: { itemContent: { tweet_results: { result: tweetJSON(tweet) } } } }] : []),
+              ...(tweet ? [{ content: { itemContent: { tweet_results: { result: tweetJSON(tweet, accounts) } } } }] : []),
               ...replies.map(reply),
             ],
           },
@@ -197,6 +271,7 @@ const BUNDLE = [
     ['immersive', 'ImmersiveMedia', 'query'],
     ['detail', 'TweetDetail', 'query'],
     ['search', 'SearchTimeline', 'query'],
+    ['about', 'AboutAccountQuery', 'query'],
     ['fav', 'FavoriteTweet', 'mutation'],
     ['unfav', 'UnfavoriteTweet', 'mutation'],
     ['rt', 'CreateRetweet', 'mutation'],
@@ -291,6 +366,21 @@ function respondMedia(route: Route, body: Buffer): Promise<void> {
   });
 }
 
+/** X's subtitle files: a master playlist naming one WebVTT rendition, its playlist, then the cues (every second). */
+function subtitleFile(url: URL): string | undefined {
+  if (url.pathname.endsWith('/master.m3u8')) {
+    const lang = url.searchParams.get('subs') ?? 'en';
+    return `#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",LANGUAGE="${lang}",NAME="Subtitles",DEFAULT=YES,URI="subs.m3u8"\n`;
+  }
+  if (url.pathname.endsWith('/subs.m3u8'))
+    return '#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10.0,\nsubs-0.vtt\n#EXT-X-ENDLIST\n';
+  if (url.pathname.endsWith('/subs-0.vtt')) {
+    const cues = Array.from({ length: 10 }, (_, second) => `00:0${second}.000 --> 00:0${second}.900\nРеплика ${second}`);
+    return `WEBVTT\n\n${cues.join('\n\n')}\n`;
+  }
+  return undefined;
+}
+
 /** The fixture clip served for a video.twimg.com URL. */
 export function clipForURL(url: string): Buffer {
   const id = url.match(/ext_tw_video\/(\d+)\//)?.[1];
@@ -303,6 +393,7 @@ export async function installXSite(context: BrowserContext, options: XSiteOption
   const mixer = options.mixer ?? MIXER_TWEETS;
   const search = options.search ?? SEARCH_TWEETS;
   const replies = options.replies ?? REPLIES;
+  const accounts = options.accounts ?? ACCOUNTS;
   const all = [...home, ...mixer, ...search];
   const clips = options.clips ?? CLIPS;
   const clipFor = (url: string) => {
@@ -321,7 +412,14 @@ export async function installXSite(context: BrowserContext, options: XSiteOption
     const image = options.image?.(new URL(route.request().url()));
     return route.fulfill(image ?? { body: PIXEL, contentType: 'image/png' });
   });
-  await context.route('https://video.twimg.com/**', route => respondMedia(route, clipFor(route.request().url())));
+  await context.route('https://video.twimg.com/**', route => {
+    const url = new URL(route.request().url());
+    const text = subtitleFile(url);
+    if (text !== undefined) {
+      return route.fulfill({ body: text, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' } });
+    }
+    return respondMedia(route, clipFor(url.href));
+  });
   await context.route('https://x.com/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -349,7 +447,9 @@ export async function installXSite(context: BrowserContext, options: XSiteOption
                 ),
           );
         case 'TweetDetail':
-          return json(conversation(variables.focalTweetId, [...home, ...mixer], replies));
+          return json(conversation(variables.focalTweetId, [...home, ...mixer], replies, accounts));
+        case 'AboutAccountQuery':
+          return json(aboutJSON(accounts[variables.screenName], variables.screenName));
         case 'SearchTimeline':
           return json(variables.cursor ? timeline(search.slice(1)) : timeline(search.slice(0, 1), 'search-next'));
         case 'FavoriteTweet':

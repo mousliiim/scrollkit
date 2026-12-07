@@ -1,16 +1,21 @@
 /** Replies of a conversation (`TweetDetail` payloads). */
+import type { PostStats } from '@scrollkit/protocol';
 import { at, list, record, type UnknownRecord } from './json';
-import { type Identity, identity, isPostId, postDate, postStats, postText } from './model';
+import { type Identity, identity, isPostId, postDate, postLanguage, postStats, postText } from './model';
 
 export interface Reply extends Identity {
   id: string;
   /** True when it answers another reply rather than the post itself. */
   nested: boolean;
+  /** Language X detected for the text. */
+  lang: string | undefined;
   text: string;
   likeCount: number | undefined;
   repostCount: number | undefined;
   bookmarkCount: number | undefined;
   date: string;
+  /** State of the reply on X for the signed-in account, with its counts (for like, repost and bookmark). */
+  stats: PostStats;
 }
 
 export interface RepliesPage {
@@ -88,10 +93,12 @@ export function extractReplies(json: unknown, postId: string, knownReplies?: Rea
           at(tweet, 'details', 'full_text') ??
           at(tweet, 'legacy', 'full_text'),
       ),
+      lang: postLanguage(tweet),
       likeCount: stats.likeCount,
       repostCount: stats.repostCount,
       bookmarkCount: stats.bookmarkCount,
       date: postDate(tweet),
+      stats,
     });
   }
   return { replies, cursor };

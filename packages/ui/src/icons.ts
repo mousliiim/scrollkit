@@ -1,7 +1,9 @@
 import backIcon from 'lucide-static/icons/arrow-left.svg?raw';
 import arrowRightIcon from 'lucide-static/icons/arrow-right.svg?raw';
 import externalIcon from 'lucide-static/icons/arrow-up-right.svg?raw';
+import verifiedIcon from 'lucide-static/icons/badge-check.svg?raw';
 import bookmarkIcon from 'lucide-static/icons/bookmark.svg?raw';
+import joinedIcon from 'lucide-static/icons/calendar.svg?raw';
 import castIcon from 'lucide-static/icons/cast.svg?raw';
 import checkIcon from 'lucide-static/icons/check.svg?raw';
 import qualityIcon from 'lucide-static/icons/chevron-down.svg?raw';
@@ -11,12 +13,16 @@ import reelsIcon from 'lucide-static/icons/circle-play.svg?raw';
 import captionsIcon from 'lucide-static/icons/closed-caption.svg?raw';
 import copyIcon from 'lucide-static/icons/copy.svg?raw';
 import framingIcon from 'lucide-static/icons/crop.svg?raw';
+import shuffleIcon from 'lucide-static/icons/dices.svg?raw';
 import downloadIcon from 'lucide-static/icons/download.svg?raw';
+import originIcon from 'lucide-static/icons/globe.svg?raw';
 import likeIcon from 'lucide-static/icons/heart.svg?raw';
 import historyIcon from 'lucide-static/icons/history.svg?raw';
 import shortcutsIcon from 'lucide-static/icons/keyboard.svg?raw';
+import translateIcon from 'lucide-static/icons/languages.svg?raw';
 import shareIcon from 'lucide-static/icons/link-2.svg?raw';
 import autoIcon from 'lucide-static/icons/list-end.svg?raw';
+import locationIcon from 'lucide-static/icons/map-pin.svg?raw';
 import fullscreenIcon from 'lucide-static/icons/maximize.svg?raw';
 import repliesIcon from 'lucide-static/icons/message-circle.svg?raw';
 import shrinkIcon from 'lucide-static/icons/minimize.svg?raw';
@@ -29,11 +35,14 @@ import floatIcon from 'lucide-static/icons/picture-in-picture-2.svg?raw';
 import playIcon from 'lucide-static/icons/play.svg?raw';
 import powerIcon from 'lucide-static/icons/power.svg?raw';
 import rabbitIcon from 'lucide-static/icons/rabbit.svg?raw';
+import cinemaIcon from 'lucide-static/icons/rectangle-horizontal.svg?raw';
 import refreshIcon from 'lucide-static/icons/refresh-cw.svg?raw';
 import repostIcon from 'lucide-static/icons/repeat-2.svg?raw';
 import resetIcon from 'lucide-static/icons/rotate-ccw.svg?raw';
 import settingsIcon from 'lucide-static/icons/settings.svg?raw';
 import appearanceIcon from 'lucide-static/icons/settings-2.svg?raw';
+import accuracyIcon from 'lucide-static/icons/shield-alert.svg?raw';
+import nextIcon from 'lucide-static/icons/skip-forward.svg?raw';
 import phoneIcon from 'lucide-static/icons/smartphone.svg?raw';
 import sunIcon from 'lucide-static/icons/sun.svg?raw';
 import warningIcon from 'lucide-static/icons/triangle-alert.svg?raw';
@@ -90,6 +99,15 @@ const icons = {
   back: backIcon,
   history: historyIcon,
   settings: settingsIcon,
+  next: nextIcon,
+  cinema: cinemaIcon,
+  shuffle: shuffleIcon,
+  origin: originIcon,
+  location: locationIcon,
+  joined: joinedIcon,
+  verified: verifiedIcon,
+  translate: translateIcon,
+  accuracy: accuracyIcon,
 } as const;
 export type IconName = keyof typeof icons;
 

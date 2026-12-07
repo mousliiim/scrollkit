@@ -2,7 +2,7 @@
  * Static markup helpers of the player. Every argument is a constant from this codebase (action names,
  * catalog phrases, icon names); dynamic content is always written with `textContent`.
  */
-import { language } from '@scrollkit/i18n';
+import { language, translate } from '@scrollkit/i18n';
 import { type IconName, icon, isIconName } from '@scrollkit/ui';
 
 const glyph = (name: string) => (isIconName(name) ? icon(name) : '');
@@ -34,6 +34,7 @@ export const SHORTCUTS: readonly (readonly [task: string, keys: string])[] = [
   ['Mute / unmute', 'M'],
   ['Replies', 'R'],
   ['History', 'H'],
+  ['Cinema mode', 'C'],
   ['Auto-scroll replies', 'A'],
   ['Mini player / return', 'P'],
   ['Change mini player size', 'Z'],
@@ -57,3 +58,74 @@ const counters = {
   fr: new Intl.NumberFormat('fr', { notation: 'compact' }),
 };
 export const countLabel = (value: number) => counters[language()].format(value);
+
+/** "3 h ago" for recent dates, a short date beyond a week, in the current language. */
+const relativeFormats = {
+  en: new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'short' }),
+  fr: new Intl.RelativeTimeFormat('fr', { numeric: 'auto', style: 'short' }),
+};
+const shortDates = {
+  en: new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }),
+  fr: new Intl.DateTimeFormat('fr', { month: 'short', day: 'numeric' }),
+};
+const RELATIVE_STEPS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
+  ['minute', 60],
+  ['hour', 3600],
+  ['day', 86_400],
+];
+export function relativeTime(date: Date, now = Date.now()): string {
+  const seconds = Math.round((date.getTime() - now) / 1000);
+  const elapsed = Math.abs(seconds);
+  if (elapsed >= 7 * 86_400) return shortDates[language()].format(date);
+  if (elapsed < 60) return translate('Just now');
+  let unit: Intl.RelativeTimeFormatUnit = 'minute';
+  let size = 60;
+  for (const [name, length] of RELATIVE_STEPS) {
+    if (elapsed >= length) [unit, size] = [name, length];
+  }
+  return relativeFormats[language()].format(Math.trunc(seconds / size), unit);
+}
+
+/**
+ * Post or reply text with its @mentions, #hashtags and web links as real links to X (or to the link itself).
+ * Everything else stays plain text nodes: nothing from the text is parsed as markup. The external screen marks the
+ * same tokens with ES5 rules (`apps/screen/src/runtime/overlays.ts`); `tests/support/rich-text-cases.ts` keeps them
+ * in step.
+ */
+const RICH_TEXT =
+  /(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]'’]|(?<![\p{L}\p{N}_@])@[A-Za-z0-9_]{1,15}(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_&])#[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*)/gu;
+export function richText(doc: Document, value: string, { links = true } = {}): DocumentFragment {
+  const fragment = doc.createDocumentFragment();
+  let last = 0;
+  for (const match of value.matchAll(RICH_TEXT)) {
+    const [token] = match;
+    const index = match.index ?? 0;
+    if (index > last) fragment.append(value.slice(last, index));
+    if (!links) {
+      const mark = doc.createElement('span');
+      mark.className = token.startsWith('@') || token.startsWith('#') ? 'mention' : 'text-link';
+      mark.textContent = token;
+      fragment.append(mark);
+      last = index + token.length;
+      continue;
+    }
+    const link = doc.createElement('a');
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = token;
+    if (token.startsWith('@')) {
+      link.className = 'mention';
+      link.href = `https://x.com/${encodeURIComponent(token.slice(1))}`;
+    } else if (token.startsWith('#')) {
+      link.className = 'mention';
+      link.href = `https://x.com/hashtag/${encodeURIComponent(token.slice(1))}`;
+    } else {
+      link.className = 'text-link';
+      link.href = token;
+    }
+    fragment.append(link);
+    last = index + token.length;
+  }
+  if (last < value.length) fragment.append(value.slice(last));
+  return fragment;
+}

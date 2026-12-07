@@ -8,7 +8,11 @@ export const QUERY_OPERATIONS: ReadonlySet<string> = new Set([
   'TVHomeMixer',
   'MediaTabVideoMixer',
   'SearchTimeline',
+  'AboutAccountQuery',
 ]);
+
+/** "About this account": where X places an account (country or region) and how it connects. */
+export const ABOUT_OPERATION = 'AboutAccountQuery';
 
 /** Legacy bookmark mutation → current Relay mutation. */
 export const BOOKMARK_OPERATIONS: Readonly<Record<string, string>> = {
@@ -46,7 +50,7 @@ const TIMELINE_OPERATIONS =
 
 /** Operations whose responses may contain videos for the feed. */
 export function watchesTimeline(name: string): boolean {
-  return QUERY_OPERATIONS.has(name) || TIMELINE_OPERATIONS.test(name);
+  return (QUERY_OPERATIONS.has(name) && name !== ABOUT_OPERATION) || TIMELINE_OPERATIONS.test(name);
 }
 
 /** Identifies the page a timeline belongs to: its path, or `search:<query>:<filter>` on search pages. */

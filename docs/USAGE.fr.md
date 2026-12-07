@@ -7,11 +7,28 @@
 - **Ouvrir le lecteur** : le bouton ScrollKit d’une vidéo démarre sur celle-ci ; le raccourci ou le popup part de la
   page actuelle.
 - **Naviguer** : faites défiler ou utilisez ↑/↓. Appuyez sur `?` pour voir tous les raccourcis.
-- **Réponses** : `R`, puis `A` pour le défilement auto. Le bouton `1×` voisin règle le rythme. Faire défiler la liste
-  vous-même met le défilement auto en pause quelques secondes.
-- **Mini-lecteur** : `P` ou **Mini-lecteur**. Sa taille se règle dans les paramètres (`Z`).
-- **Réglages** : l’icône de curseurs ouvre qualité, téléchargement, taille du mini-lecteur, lecture automatique,
-  thème, langue et raccourcis.
+- **Fil aléatoire** : le bouton en forme de dé, dans l’en-tête, remplace le fil par une sélection de vidéos au hasard,
+  comme sur la télécommande.
+- **Colonne latérale** : trois onglets à côté de la vidéo. **À suivre** liste les prochaines vidéos du fil
+  (sélectionnez-en une pour la lire) et porte l’interrupteur **Lecture continue**. **Réponses** (`R`) : `A` active
+  le défilement auto et le bouton `1×` voisin règle le rythme ; faire défiler la liste vous-même le met en pause
+  quelques secondes. **Historique** (`H`) liste les vidéos vues dans cette session.
+- **Mode cinéma** : `C` ou le rectangle large dans les commandes. La vidéo prend toute la largeur ; ScrollKit retient
+  ce choix. Les couleurs de la vidéo remplissent les bandes à côté d’elle. Le menu des paramètres
+  reprend alors l’interrupteur **Lecture continue** de la colonne masquée.
+- **Auteurs** : sélectionnez la photo de l’auteur sous la vidéo, ou une photo dans les réponses, pour voir son profil
+  (bio, abonnés, date d’inscription). À côté des dates, un globe indique où X situe le compte (pays ou région) ; un
+  petit bouclier signale un lieu que X juge possiblement inexact. Les badges gardent les couleurs de X : bleu, doré
+  pour les organisations, gris pour les gouvernements.
+- **Réponses** : aimez, repostez ou ajoutez une réponse aux signets directement dans le panneau ; la bulle ouvre X
+  pour y répondre.
+- **Traduire** : sous un post ou une réponse dans une autre langue, **Traduire** utilise le traducteur intégré de
+  Chrome, sur votre ordinateur. La première fois pour une langue, Chrome la télécharge (la progression s’affiche sur
+  le bouton).
+- **Sous-titres** : le bouton CC ouvre un menu : désactivés, langue d’origine, ou **Traduits en** une langue de votre
+  choix (celle du navigateur par défaut). Cette langue sert aussi aux boutons **Traduire**.
+- **Mini-lecteur** : `P` ou le bouton mini-lecteur dans les commandes. Sa taille se règle dans les paramètres (`Z`).
+- **Réglages** : la roue dentée ouvre qualité, téléchargement, taille du mini-lecteur, thème, langue et raccourcis.
 
 ## Télécommande mobile
 

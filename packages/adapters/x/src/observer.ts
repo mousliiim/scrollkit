@@ -8,6 +8,7 @@
 import { OBSERVER_CHANNEL, SITE } from '@scrollkit/protocol';
 import { bottomCursor, extractVideos } from './model';
 import {
+  ABOUT_OPERATION,
   bookmarkConfirmed,
   bookmarkDirection,
   type GraphqlOperation,
@@ -18,7 +19,10 @@ import {
 } from './operations';
 
 const isObserved = (operation: GraphqlOperation | null): operation is GraphqlOperation =>
-  Boolean(operation && (watchesTimeline(operation.name) || MUTATION_OPERATIONS.has(operation.name)));
+  Boolean(
+    operation &&
+      (watchesTimeline(operation.name) || MUTATION_OPERATIONS.has(operation.name) || operation.name === ABOUT_OPERATION),
+  );
 
 function relay(operation: GraphqlOperation, data: unknown, context: string): void {
   const clips = watchesTimeline(operation.name) ? extractVideos(data) : [];
@@ -44,7 +48,7 @@ function relay(operation: GraphqlOperation, data: unknown, context: string): voi
       features: url.searchParams.get('features'),
       toggles: url.searchParams.get('fieldToggles'),
       relay: url.origin === 'https://api.x.com',
-      ...(name === 'TweetDetail' && { variables: url.searchParams.get('variables') }),
+      ...((name === 'TweetDetail' || name === ABOUT_OPERATION) && { variables: url.searchParams.get('variables') }),
     },
     SITE,
   );

@@ -243,7 +243,7 @@ kbd {
   padding: 3px 9px;
   overflow: hidden;
   border: 1px solid var(--sk-border-subtle);
-  border-radius: var(--sk-radius-pill);
+  border-radius: var(--sk-radius-control);
   color: var(--sk-text-secondary);
   font-size: var(--sk-text-xs);
   font-weight: var(--sk-weight-medium);

@@ -5,6 +5,7 @@
  */
 
 import {
+  createAboutSource,
   createReplySource,
   type Feed,
   type FeedSession,
@@ -40,13 +41,18 @@ import {
   type Seed,
   WINDOW_STATES,
 } from '@scrollkit/protocol';
-import { readSetting, saveSetting } from '@scrollkit/storage';
+import { readFlag, readSetting, saveSetting } from '@scrollkit/storage';
 import { browser } from 'wxt/browser';
+import { translatedCaptions } from '../player-view/caption-translate';
 import { createPlayerView, type PlayerView } from '../player-view/player';
 import { REPLIES_SPEEDS } from '../player-view/template';
+import { createTranslator, setTranslationTarget } from '../player-view/translate';
 import { saveLanguage } from './language';
 import { mountLaunchers, postSeed } from './launcher';
 import { createRemoteRelay } from './remote-relay';
+
+/** Where accounts are based ("About this account"), by handle: `chrome.storage.local`, two weeks. */
+const ACCOUNT_ABOUT_KEY = 'scrollkit-account-about';
 
 const THEMES = new Set(['system', 'light', 'dark']);
 /** A momentary speed requested by a phone expires unless the phone keeps holding. */
@@ -95,8 +101,47 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
   let remoteLink: 'off' | 'online' | 'offline' = 'off';
   /** Videos played in this session, most recent first (bounded). */
   let watched: { clip: Clip; at: number }[] = [];
-  let historyOpen = false;
   const HISTORY_LIMIT = 60;
+  /** Videos listed in "Up next": the loaded clips after the active one, in feed order. */
+  const UP_NEXT_LIMIT = 12;
+  let cinema = readFlag('cinema');
+
+  function renderUpNext(): void {
+    const items = [];
+    for (let offset = 1; offset <= UP_NEXT_LIMIT; offset++) {
+      const clip = deck.neighbor(offset);
+      if (!clip) break;
+      items.push({ key: clip.key, name: clip.name ?? '', handle: clip.user, text: clip.text ?? '', poster: clip.poster });
+    }
+    const discovery = session?.discovery;
+    if (discovery?.command === 'search') view.upNext(items, 'Search “{topic}” · X', { topic: discovery.topic });
+    else if (discovery?.command === 'shuffle') view.upNext(items, 'Random feed · X');
+    else if (session?.seed) view.upNext(items, 'Related videos · X');
+    else if (session?.context === '/home') view.upNext(items, 'Home · X');
+    else view.upNext(items, 'This X page');
+  }
+
+  function setCinema(value = !cinema): void {
+    cinema = value;
+    saveSetting('cinema', cinema);
+    view.cinema(cinema, true);
+  }
+
+  /**
+   * The side column shows one panel, and the view is the only record of which one: clicks, shortcuts, phone
+   * commands and a new session all go through it, so the history never stays "open" behind the replies.
+   */
+  const historyOpen = () => view.panel() === 'history';
+
+  /** Shows a panel of the side column; `null` collapses the panel area on narrow windows. */
+  function showPanel(name: 'up-next' | 'history' | null, focus = false): void {
+    if (name === 'history') {
+      toggleHistory(true, focus);
+      return;
+    }
+    if (conversation.isOpen()) conversation.setOpen(false, false);
+    view.toggleUpNext(name === 'up-next', focus);
+  }
 
   function renderHistory(): void {
     const current = deck.clip()?.key;
@@ -117,74 +162,107 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
 
   function remember(clip: Clip): void {
     watched = [{ clip, at: Date.now() }, ...watched.filter(item => item.clip.key !== clip.key)].slice(0, HISTORY_LIMIT);
-    if (historyOpen) renderHistory();
+    if (historyOpen()) renderHistory();
   }
 
-  function toggleHistory(force = !historyOpen): void {
-    historyOpen = force;
-    if (historyOpen) {
-      conversation.setOpen(false);
+  function toggleHistory(force = !historyOpen(), focus = true): void {
+    if (force) {
+      conversation.setOpen(false, false);
       renderHistory();
     }
-    view.toggleHistory(historyOpen, true);
+    view.toggleHistory(force, focus);
   }
 
-  function playFromHistory(key: string): void {
+  /** Plays a clip of the deck by its key (Up next, History, the phone's history). */
+  function playClip(key: string): void {
     const target = deck.find(key);
     if (target >= 0) deck.step(target - deck.index());
   }
 
-  const view: PlayerView = createPlayerView({
-    play: () => deck.togglePlay(),
-    volume: () => deck.toggleMute(),
-    setVolume: value => deck.setVolume(value),
-    seek: time => deck.seek(time),
-    scrub: time => deck.scrub(time),
-    scroll: () => deck.onScroll(),
-    up: () => deck.step(-1),
-    down: () => deck.step(1),
-    quality: value => deck.setQuality(value),
-    download: () => void deck.download(),
-    speed: value => deck.setRate(Number(value)),
-    speedPreview: value => deck.previewRate(value),
-    'loop-start': () => deck.loop('start'),
-    'loop-end': () => deck.loop('end'),
-    'loop-clear': () => deck.loop('clear'),
-    theme: setTheme,
-    language: value => void saveLanguage(value),
-    float: () => void windowController.toggle(),
-    fullscreen: () => void windowController.fullscreen(),
-    'fullscreen-comments': () => conversation.toggleFullscreenComments(),
-    'fullscreen-comments-pause': () => conversation.toggleFullscreenCommentsPause(),
-    resize: name => windowController.resize(name),
-    fit: value => windowController.fit(value),
-    framing: () => windowController.toggleFit(),
-    'auto-next': () => deck.toggleAutoNext(),
-    captions: () => deck.toggleCaptions(),
-    split: (value, commit) => windowController.split(value, commit),
-    replies: () => {
-      historyOpen = false;
-      conversation.setOpen(!conversation.isOpen());
-    },
-    'hide-replies': () => conversation.setOpen(false),
-    history: () => toggleHistory(),
-    'history-item': key => playFromHistory(key),
-    more: () => void conversation.more(),
-    auto: () => conversation.toggleAuto(),
-    'replies-speed': value => setRepliesSpeed(value),
-    like: () => void togglePost('like'),
-    repost: () => void togglePost('repost'),
-    bookmark: () => void togglePost('bookmark'),
-    share: () => void sharePost(),
-    retry: () => void feed.replenish(deck.index(), true),
-    close,
+  const translator = createTranslator();
+  // Captions in the original language or translated into the reader's; the menu follows the video on screen.
+  const captions = translatedCaptions(xCaptions, translator, video => {
+    if (video === deck.video()) view.captionDetails(captions.details(video));
   });
+
+  const view: PlayerView = createPlayerView(
+    {
+      play: () => deck.togglePlay(),
+      volume: () => deck.toggleMute(),
+      setVolume: value => deck.setVolume(value),
+      seek: time => deck.seek(time),
+      scrub: time => deck.scrub(time),
+      scroll: () => deck.onScroll(),
+      up: () => deck.step(-1),
+      down: () => deck.step(1),
+      quality: value => deck.setQuality(value),
+      download: () => void deck.download(),
+      speed: value => deck.setRate(Number(value)),
+      speedPreview: value => deck.previewRate(value),
+      'loop-start': () => deck.loop('start'),
+      'loop-end': () => deck.loop('end'),
+      'loop-clear': () => deck.loop('clear'),
+      theme: setTheme,
+      language: value => void saveLanguage(value),
+      float: () => void windowController.toggle(),
+      fullscreen: () => void windowController.fullscreen(),
+      'fullscreen-comments': () => conversation.toggleFullscreenComments(),
+      'fullscreen-comments-pause': () => conversation.toggleFullscreenCommentsPause(),
+      resize: name => windowController.resize(name),
+      fit: value => windowController.fit(value),
+      framing: () => windowController.toggleFit(),
+      'auto-next': () => deck.toggleAutoNext(),
+      captions: () => deck.toggleCaptions(),
+      'caption-mode': mode => setCaptionMode(mode),
+      'caption-target': code => setTranslationLanguage(code),
+      cinema: () => setCinema(),
+      'up-next': () => showPanel('up-next'),
+      shuffle: () => shuffle(),
+      'up-next-item': key => playClip(key),
+      // The chevron disappears with the panel: the focus moves to the tab that opens it again.
+      'collapse-panel': () => showPanel(null, true),
+      split: (value, commit) => windowController.split(value, commit),
+      // A tab selects its panel; R toggles the replies.
+      replies: () => {
+        if (!conversation.isOpen()) conversation.setOpen(true, false);
+      },
+      history: () => toggleHistory(true),
+      'history-item': key => playClip(key),
+      more: () => void conversation.more(),
+      auto: () => conversation.toggleAuto(),
+      'replies-speed': value => setRepliesSpeed(value),
+      like: () => void togglePost('like'),
+      repost: () => void togglePost('repost'),
+      bookmark: () => void togglePost('bookmark'),
+      share: () => void sharePost(),
+      retry: () => void feed.replenish(deck.index(), true),
+      close,
+    },
+    {
+      // Where accounts are based: looked up only for authors on screen, paced and cached by the adapter.
+      about: xDescriptor.capabilities.includes('account-about')
+        ? createAboutSource(client, {
+            // Countries are public and rarely change: kept two weeks in the extension's own storage, never sent.
+            store: {
+              read: async () => (await browser.storage.local.get(ACCOUNT_ABOUT_KEY))[ACCOUNT_ABOUT_KEY],
+              write: entries => browser.storage.local.set({ [ACCOUNT_ABOUT_KEY]: entries }),
+            },
+          })
+        : undefined,
+      translator,
+      replyActions: xDescriptor.capabilities.includes('like')
+        ? { read: id => postActions.read(id), toggle: (id, kind) => void togglePost(kind, id) }
+        : undefined,
+    },
+  );
 
   const deck = createMediaDeck(
     view,
     {
       onSlide(clip) {
         remember(clip);
+        view.captionDetails(captions.details(deck.video()));
+        renderUpNext();
         remote.sync();
         routeDisplay(screenConnected, screenAudio);
         feed.mark(clip);
@@ -200,10 +278,51 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
       onEnd: () => void feed.replenish(deck.index(), true),
       onSync: () => remote.sync(),
     },
-    xCaptions,
+    captions,
   );
+
+  /** Captions menu: off, original, or translated (the click lets Chrome download the language model). */
+  function setCaptionMode(mode: string): void {
+    if (mode === 'off') {
+      deck.setCaptions(false);
+      return;
+    }
+    const translated = mode === 'translated';
+    const original = captions.details(deck.video())?.original;
+    if (translated && original) translator.prepare(original);
+    if (captions.translating() !== translated) {
+      captions.setTranslating(translated);
+      captions.retry();
+      deck.reloadCaptions();
+    }
+    deck.setCaptions(true);
+    view.captionDetails(captions.details(deck.video()));
+  }
+
+  /** The reader's translation language: captions, and the "Translate" buttons of posts and replies. */
+  function setTranslationLanguage(code: string): void {
+    setTranslationTarget(code);
+    refreshLanguage(view.shadow);
+    const original = captions.details(deck.video())?.original;
+    if (original) translator.prepare(original);
+    captions.setTranslating(true);
+    captions.retry();
+    deck.reloadCaptions();
+    deck.setCaptions(true);
+    view.captionDetails(captions.details(deck.video()));
+  }
+  const replySource = createReplySource(client);
   const conversation = createConversation({
-    replies: createReplySource(client),
+    replies: {
+      async load(id, cursor, known) {
+        const result = await replySource.load(id, cursor, known);
+        // Replies carry their own state on X: like, repost and bookmark them like the post.
+        for (const reply of result.page?.replies ?? []) postActions.merge(reply.id, reply.stats);
+        // The conversation carries the post author's full profile: the author's card shows it.
+        if (result.author) view.postAuthor(id, result.author);
+        return result;
+      },
+    },
     view,
     onPostStats: (id, stats) => postActions.merge(id, stats),
     currentVideo: deck.video,
@@ -412,7 +531,7 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
         void applyPhonePostAction(command);
         break;
       case 'history-play':
-        playFromHistory(command.key);
+        playClip(command.key);
         break;
       default:
         if (isDiscoveryCommand(command)) start(null, undefined, command);
@@ -423,9 +542,12 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     remoteLink = link;
     view.remote({ link, screen: screenConnected });
   });
+  const shuffleButton = view.shadow.querySelector<HTMLElement>('[data-action="shuffle"]');
+  if (shuffleButton) shuffleButton.hidden = !xDescriptor.capabilities.includes('shuffle');
   document.body.append(view.host);
   launcher = mountLaunchers(feed, (seed, source) => start(seed, source));
   applyTheme();
+  view.cinema(cinema, true);
   setRepliesSpeed(readSetting('replies-speed', '1'), false);
   system.addEventListener('change', applyTheme);
 
@@ -443,18 +565,20 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     p: () => void windowController.toggle(),
     z: () => windowController.resizeNext(),
     v: () => windowController.toggleFit(),
-    r: () => {
-      historyOpen = false;
-      conversation.setOpen(!conversation.isOpen(), false);
-    },
+    r: () => conversation.setOpen(!conversation.isOpen(), false),
     h: () => toggleHistory(),
+    // Same conditions as the cinema button: no preference is saved where cinema has no visible effect.
+    c: () => {
+      if (view.cinemaAvailable()) setCinema();
+    },
     a: () => conversation.toggleAuto(),
     t: () => setTheme(effectiveTheme() === 'light' ? 'dark' : 'light'),
     '?': () => view.help(),
     Escape: () => {
       if (windowController.presenting()) void windowController.remoteFullscreen(false);
       else if (conversation.isOpen()) conversation.setOpen(false);
-      else if (historyOpen) toggleHistory(false);
+      else if (historyOpen()) toggleHistory(false);
+      else if (view.panelCollapsible()) view.toggleUpNext(false, true);
       else if (windowController.active()) windowController.closeMini();
       else close();
     },
@@ -503,16 +627,18 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
 
   function redrawActions(id: string): void {
     if (open && deck.clip()?.postId === id) view.engagement(postActions.read(id));
-    if (historyOpen && watched.some(({ clip }) => clip.postId === id)) renderHistory();
+    if (open) view.replies.redraw(id);
+    if (historyOpen() && watched.some(({ clip }) => clip.postId === id)) renderHistory();
   }
 
-  async function togglePost(kind: 'like' | 'repost' | 'bookmark'): Promise<void> {
-    const id = deck.clip()?.postId;
+  /** Like, repost or bookmark the post on screen, or one of its replies (`target`). */
+  async function togglePost(kind: 'like' | 'repost' | 'bookmark', target?: string): Promise<void> {
+    const id = target ?? deck.clip()?.postId;
     if (!id) return;
     try {
       await postActions.toggle(id, kind);
     } catch (error) {
-      if (open && deck.clip()?.postId === id) {
+      if (open && (target || deck.clip()?.postId === id)) {
         view.message(
           isXRequestError(error) && error.code === 'session'
             ? 'Sign in to X to use post actions.'
@@ -556,6 +682,7 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
   function refresh(): void {
     if (!open || !session) return;
     deck.update(session.clips);
+    renderUpNext();
     void feed.replenish(deck.index());
   }
 
@@ -605,6 +732,12 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     else view.focus();
   }
 
+  /** Random feed started from the player itself: the same discovery command as the phone remote's shuffle. */
+  function shuffle(): void {
+    const id = [...crypto.getRandomValues(new Uint8Array(8))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    start(null, undefined, { command: 'shuffle', id });
+  }
+
   function close(): void {
     if (!open) return;
     open = false;
@@ -616,8 +749,8 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     view.dismissMenu();
     conversation.reset();
     conversation.setPhoneOpen(false);
-    historyOpen = false;
     view.toggleHistory(false);
+    view.toggleUpNext(false);
     feed.stop();
     view.host.hidden = true;
     deck.reset();

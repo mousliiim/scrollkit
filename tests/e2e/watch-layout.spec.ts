@@ -21,7 +21,7 @@ const HOME: Tweet[] = Array.from({ length: 48 }, (_, index) => ({
   handle: `creator_${index}`,
   name: `Creator ${index}`,
   // Long enough to be clamped, with links before and after the visible lines.
-  text: `Fixture video ${index} with @tidelab, then a long description that keeps going well past the two visible lines of the post under the video, so that the player clamps it and offers to show more. It ends with a link https://example.com/notes/${index} and #fixtures.`,
+  text: `Fixture video ${index} with @tidelab, then a long description that keeps going well past the two visible lines of the post under the video, so that the player clamps it and offers to show more, whatever the font of the machine that runs the test, even a narrow one that fits more words on each line. It ends with a link https://example.com/notes/${index} and #fixtures.`,
   likes: index,
   replies: MANY_REPLIES.length,
   clip: index % 3,

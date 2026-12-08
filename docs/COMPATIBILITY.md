@@ -12,6 +12,7 @@ must keep, and how each one is verified.
 | Where accounts are based | `chrome.storage.local` (`scrollkit-account-about`) | "About this account" answers by handle: two weeks, a day for "none", at most 2000 accounts. |
 | Language | `chrome.storage.local` (`scrollkit-language`) | Chrome gives each unpacked folder its own extension id and storage: loading ScrollKit from another folder starts from the browser language. |
 | Remote/screen language | relay origin `localStorage` (`scrollkit-language`) | |
+| Remote preferences (`theme`: `system`, `dark`, `light`; `mode`: `buttons`, `pad`) | relay origin `localStorage` (`scrollkit-remote`, JSON) | Per phone browser; an added home screen app has its own storage on iOS. |
 | Remote tab | `chrome.storage.session` (`scrollkitRemoteTab`) | Session data. |
 | Remote launcher folder | `chrome.storage.local` (`scrollkitRelayFolder`) | Shown by the popup the next time the relay is not running. |
 | Phone and screen sessions | relay memory, cookies `scrollkit-remote` (path `/`) / `scrollkit-screen` (path `/api/`) | Phones: 4 h; screens: 4 h, or 30 days when remembered. Restarting the relay asks phones and non-remembered screens to pair again. |
@@ -19,7 +20,7 @@ must keep, and how each one is verified.
 | Relay state | `relay.json` (mode 0600) in `%APPDATA%\ScrollKit`, `~/Library/Application Support/ScrollKit` or `$XDG_CONFIG_HOME/scrollkit` (`SCROLLKIT_RELAY_STATE` overrides) | Hashes of desktop keys and of remembered screens' tokens, with names and expiry. `--no-persist` keeps everything in memory, `--forget-devices` clears it. |
 
 Kept stable for phones, screens and bookmarks: relay port `4781`, routes `/`, `/screen`, `/screen/`, `/screen-boot.js`,
-`/screen.js`, `/icon.png`, the command `node remote/server.mjs --lan` (with `--lan`, `--configure-lan`, `--lang`; new:
+`/screen.js`, `/icon.png`, `/manifest.webmanifest`, the command `node remote/server.mjs --lan` (with `--lan`, `--configure-lan`, `--lang`; new:
 `--tls-cert`, `--tls-key`, `--no-persist`, `--forget-devices`), the Host/Origin/loopback checks, the pairing code
 format and limits, and the command set (see [PROTOCOL.md](PROTOCOL.md)). The extension and the relay ship together
 and must come from the same version. The media route of version 1.0 (`/api/screen/media?url=`) answers 410: screens
@@ -79,6 +80,16 @@ verified manually (see below); the scripts are parsed by PowerShell in the check
   picture coordinates.
 - **D24** `Esc` closes, in order: the capture, the stroke being drawn, the drawing mode, then the zoom, before going
   back to X. Captions are native text tracks and scale with the zoom.
+- **D25** The phone remote keeps polling over HTTP (no WebSocket, no service worker): the relay versions the lists
+  and replies (`revisions` / `kept`), so a poll without changes carries only the small playback state. The phone
+  advances the position itself from `time`, `rate` and the report's `age`.
+- **D26** Touch pad gestures are recognized in one pure module (`apps/remote/src/gestures.ts`): a gesture commits to
+  one meaning after 10 px and keeps it; vertical swipe changes video (up: next), a tap plays or pauses, a sideways drag
+  seeks on release, one finger pans a zoomed picture, two fingers pinch (zoom) or scroll the visible desktop panel.
+  Continuous input is paced (latest value for seek and zoom, summed deltas for scrolling, one request in flight).
+- **D27** Reading a post or its replies on the phone never changes the desktop's panels; the desktop replies panel
+  only opens from the settings sheet. `seek` carries the media key, so a seek sent just before the video changes does
+  nothing.
 
 ## Bugs fixed
 
@@ -163,7 +174,11 @@ Playwright against the synthetic x.com and an in-process relay) or "manual" when
 | F49 | Resume position & loop per clip when navigating back | manual |
 | F50 | Engagement counts (likes/reposts/bookmarks) in player, fullscreen caption and comments | e2e |
 | F51 | Platform registry, capabilities and adapter contract | unit (platform-sdk, adapter-x) |
-| F52 | Phone remote views (Remote, Discover, Replies, Screens) driven by platform capabilities | e2e remote + screenshot suite |
+| F52 | Phone remote views (Playback, Up next with Discover and History, Replies, Screens) driven by platform capabilities | e2e remote + screenshot suite |
+| F94 | Phone remote playback view: session chip (computer or named screens) with the connection state, now-playing row opening the post sheet (full text, poster, actions, links to X), progress bar with seeking, post actions, buttons or touch pad mode, speed sheet, volume; mini player outside the main view | e2e remote + unit remote + screenshot suite |
+| F95 | Phone touch pad: swipe to change video, tap, sideways scrub, two-finger scroll of the desktop panel, pinch and zoom buttons for the desktop picture (Smart Zoom) | unit gestures + e2e remote (synthetic pointers) |
+| F96 | Phone connection states: connecting, unpaired (with an "ended session" notice), player closed, reconnecting with the last state kept, offline with the fix and a retry; polling backoff | unit remote + review captures |
+| F97 | Phone light and dark themes (system by default), landscape layout, iOS safe areas, add to home screen (manifest, Apple meta tags) | review captures (simulated iPhone/Android sizes); manual on devices |
 | F53 | Popup: platform context, mini player action, relay panel (code, addresses, copy, devices), screen instructions | e2e popup + screenshot suite |
 | F55 | Double-click remote launchers (Windows, macOS/Linux): reuse an installed Node.js (PATH, installers, nvm, Volta, Scoop, Homebrew, fnm, asdf) or download it; register `scrollkit://start-remote` and a Start menu shortcut (Windows) so the popup can start the remote; the installer does the same | download + checksum + reuse run on Linux and Windows (`-NoStart`); relay start with `--lan` manual |
 | F56 | Post text, author, date and X actions under the video (wide windows) or between the video and the panels (narrow), with "Show more"; mentions and hashtags in post and reply text open on X, web links in a new tab; reserved height so the video keeps its size from one post to the next | screenshot suite + e2e player |
@@ -215,7 +230,9 @@ No X account, physical device or administrator rights are available to the autom
 - Windows / WSL `--lan` setup with elevation (F45), including the removal of a WSL forward when the relay moves to
   Windows.
 - Safari on iOS and Android browsers for the remote; smart TV and console browsers for the screen — see the matrix and
-  the physical checklist in [RECEIVERS.md](RECEIVERS.md).
+  the physical checklist in [RECEIVERS.md](RECEIVERS.md). On real phones: the touch pad's feel (thresholds, flicks,
+  pinch, two-finger scroll), Safari's edge swipes and home indicator next to the pad and the tab bar, haptics
+  (Android only), adding to the home screen and the standalone app on iOS and Android.
 - HTTPS mode with a certificate trusted by real devices (F72), and the LAN self-check on port 4782 on Windows/WSL.
 - Player tools on the real X: the capture's CORS decode of each rendition, clipboard writes from the Document
   Picture-in-Picture window, a touchpad pinch (ctrl+wheel) and two-finger touch zoom on touch screens, and the

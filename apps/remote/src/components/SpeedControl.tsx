@@ -16,7 +16,7 @@ const formats = {
 };
 const speedLabel = (rate: number) => `${formats[language()].format(rate)}×`;
 
-/** Live speed slider, press-and-hold ½× / 2× and reset to 1×. */
+/** Live speed slider, presets, press-and-hold ½× / 2× and reset to 1×. */
 export function SpeedControl() {
   const { t } = useLanguage();
   const { playable, state } = useRemote();
@@ -85,58 +85,73 @@ export function SpeedControl() {
     </button>
   );
 
-  // A column on the left of the pad, under the left thumb: current speed (tap: back to 1×), hold 2×, a vertical
-  // slider (faster upwards), hold ½×.
+  const preset = (rate: number) => (
+    <button
+      key={rate}
+      type="button"
+      className="speed-preset"
+      aria-pressed={Math.abs(shown.position - rate) < 0.005}
+      disabled={!playable}
+      onClick={() => {
+        editingUntil.current = Date.now() + SPEED_EDIT_MS;
+        setShown({ rate, position: rate });
+        adjustments.queue('speed', rate);
+      }}
+    >
+      {speedLabel(rate)}
+    </button>
+  );
+
+  // In the speed sheet: the current speed (tap: back to 1×), a slider with the usual presets under it, and the
+  // press-and-hold buttons that only last while held.
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a labelled block inside the remote card; a fieldset changes the layout.
-    <div className="speed-block side-column" role="group" aria-labelledby="speed-title">
-      <h2 id="speed-title" className="visually-hidden">
-        {t('Vitesse')}
-      </h2>
-      <button
-        type="button"
-        className="speed-reset side-value"
-        data-command="reset-speed"
-        aria-label={t('Remettre la vitesse à 1×')}
-        title={t('Remettre la vitesse à 1×')}
-        disabled={!playable}
-        onClick={() => {
-          editingUntil.current = Date.now() + SPEED_EDIT_MS;
-          setShown({ rate: 1, position: 1 });
-          adjustments.queue('speed', 1);
-        }}
-      >
-        <output id="speed-output" htmlFor="speed-range">
-          {speedLabel(shown.rate)}
-        </output>
-        <small>{t('Vitesse')}</small>
-      </button>
-      {holdButton(1, '2', 'Maintenir pour accélérer à 2×', '2×')}
-      <div className="vertical-slider">
-        <div ref={track} className="speed-track" data-rate={shown.rate < 1 ? 'slow' : shown.rate > 1 ? 'fast' : 'normal'}>
-          <input
-            ref={range}
-            type="range"
-            id="speed-range"
-            min={0.25}
-            max={2}
-            step={0.01}
-            value={shown.position}
-            aria-label={t('Vitesse de lecture')}
-            aria-orientation="vertical"
-            aria-valuetext={speedLabel(shown.position)}
-            disabled={!playable}
-            onChange={event => {
-              const next = event.target.valueAsNumber;
-              editingUntil.current = Date.now() + SPEED_EDIT_MS;
-              setShown({ rate: next, position: next });
-              adjustments.queue('speed', next);
-            }}
-          />
-          <div className="speed-ruler" aria-hidden="true" />
-        </div>
+    // biome-ignore lint/a11y/useSemanticElements: a labelled block inside the sheet; a fieldset changes the layout.
+    <div className="speed-block" role="group" aria-label={t('Vitesse')}>
+      <div className="speed-top">
+        <button
+          type="button"
+          className="speed-reset"
+          data-command="reset-speed"
+          aria-label={t('Remettre la vitesse à 1×')}
+          title={t('Remettre la vitesse à 1×')}
+          disabled={!playable}
+          onClick={() => {
+            editingUntil.current = Date.now() + SPEED_EDIT_MS;
+            setShown({ rate: 1, position: 1 });
+            adjustments.queue('speed', 1);
+          }}
+        >
+          <output id="speed-output" htmlFor="speed-range">
+            {speedLabel(shown.rate)}
+          </output>
+          <small>{t('Toucher pour revenir à 1×')}</small>
+        </button>
       </div>
-      {holdButton(0, '.5', 'Maintenir pour ralentir à 0,5×', '½×')}
+      <div ref={track} className="speed-track" data-rate={shown.rate < 1 ? 'slow' : shown.rate > 1 ? 'fast' : 'normal'}>
+        <input
+          ref={range}
+          type="range"
+          id="speed-range"
+          min={0.25}
+          max={2}
+          step={0.05}
+          value={shown.position}
+          aria-label={t('Vitesse de lecture')}
+          aria-valuetext={speedLabel(shown.position)}
+          disabled={!playable}
+          onChange={event => {
+            const next = event.target.valueAsNumber;
+            editingUntil.current = Date.now() + SPEED_EDIT_MS;
+            setShown({ rate: next, position: next });
+            adjustments.queue('speed', next);
+          }}
+        />
+      </div>
+      <div className="speed-presets">{[0.5, 0.75, 1, 1.25, 1.5, 2].map(preset)}</div>
+      <div className="speed-holds">
+        {holdButton(0, '.5', 'Maintenir pour ralentir à 0,5×', '½×')}
+        {holdButton(1, '2', 'Maintenir pour accélérer à 2×', '2×')}
+      </div>
     </div>
   );
 }

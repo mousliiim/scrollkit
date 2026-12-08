@@ -126,6 +126,15 @@ interface QueuedCommand {
 }
 
 const newCode = () => String(randomInt(100000, 1000000));
+/** Short content revision (FNV-1a, base 36): equal texts give equal revisions. */
+function revision(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index++) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
 
 /** Port the server listens on (0 before `listen`). */
 function portOf(server: http.Server): number {
@@ -161,6 +170,8 @@ export function createRemoteServer({
   let lastPoll = 0;
   let epoch = 1;
   let state: RemoteStatus = remoteStatus();
+  /** Revisions of the heavy parts of the state, computed once per desktop report (see phoneState). */
+  let revisions = { lists: '0', comments: '0' };
   let waiting: { response: ServerResponse; timer: ReturnType<typeof setTimeout> } | undefined;
   let commands: QueuedCommand[] = [];
   const commentReaders = new Set<string>();
@@ -212,12 +223,34 @@ export function createRemoteServer({
   /** Phones whose pairing session has not expired. */
   const pairedPhones = () => devices.list('phone').length;
 
-  function phoneState(device: Device) {
-    const { media: _media, comments, ...controls } = state;
+  /**
+   * The state a phone sees. `known` holds the revisions the phone already has: history and "Up next" (and the
+   * replies) are left out while they did not change, so a phone polling every 1.2 s mostly receives a few hundred
+   * bytes.
+   */
+  function setState(next: RemoteStatus): void {
+    state = next;
+    revisions = {
+      lists: revision(JSON.stringify([state.history, state.upNext])),
+      comments: revision(JSON.stringify(state.comments)),
+    };
+  }
+
+  function phoneState(device: Device, known?: URLSearchParams) {
+    const { media: _media, comments, history, upNext, ...controls } = state;
+    const reading = commentReaders.has(device.id);
+    const keepLists = known?.get('lists') === revisions.lists;
+    const keepComments = reading && known?.get('comments') === revisions.comments;
     return {
-      ...controls,
-      comments: commentReaders.has(device.id) ? comments : null,
-      screenConnected: screens.connectedScreens() > 0,
+      state: {
+        ...controls,
+        ...(!keepLists && { history, upNext }),
+        comments: reading && !keepComments ? comments : null,
+        screenConnected: screens.connectedScreens() > 0,
+        age: lastPoll ? Math.max(0, Date.now() - lastPoll) : 0,
+      },
+      revisions,
+      kept: { lists: keepLists, comments: keepComments },
     };
   }
 
@@ -254,7 +287,7 @@ export function createRemoteServer({
 
   function disconnect(rotate = false): void {
     lastPoll = 0;
-    state = remoteStatus();
+    setState(remoteStatus());
     commands = [];
     commentReaders.clear();
     endEpoch();
@@ -415,7 +448,7 @@ export function createRemoteServer({
     if (!body) return reply(response, 400, { error: 'Requête invalide.' });
     if (pathname === '/api/desktop/poll') {
       const wasActive = isActive();
-      state = remoteStatus(body.state);
+      setState(remoteStatus(body.state));
       if (!wasActive && lastPoll) endEpoch();
       lastPoll = Date.now();
       const media = state.media;
@@ -732,7 +765,7 @@ export function createRemoteServer({
       return reply(
         response,
         200,
-        { paired: Boolean(phone), active: isActive(now), ...(phone && { state: phoneState(phone) }) },
+        { paired: Boolean(phone), active: isActive(now), ...(phone && phoneState(phone, url.searchParams)) },
         { [RELAY_INSTANCE_HEADER]: instance },
       );
     }
@@ -752,7 +785,7 @@ export function createRemoteServer({
       return reply(
         response,
         200,
-        { paired: true, active: isActive(now), state: phoneState(paired.device) },
+        { paired: true, active: isActive(now), ...phoneState(paired.device) },
         { 'Set-Cookie': `${COOKIE}=${paired.token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${4 * 3600}${secure}` },
       );
     }

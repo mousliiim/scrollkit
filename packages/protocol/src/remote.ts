@@ -1,6 +1,6 @@
 import { PLATFORM_ID, type PlatformCapability, parseCapabilities } from '@scrollkit/platform-sdk';
 import * as z from 'zod/mini';
-import { COMMENT_SETTINGS, type CommentSetting, MAX_RATE, MIN_RATE, POST_ACTIONS, type PostAction } from './constants';
+import { COMMENT_SETTINGS, type CommentSetting, MAX_RATE, MIN_RATE, POST_ACTIONS, type PostAction, SITE } from './constants';
 import { type DesktopMediaState, desktopMedia } from './engine';
 import {
   boundedText,
@@ -49,7 +49,18 @@ const requestId = z.string().check(z.regex(/^[a-f0-9]{16}$/));
 const HISTORY_KEY = /^[\w.:-]{1,128}$/;
 /** Videos of the session history sent to phones, most recent first. */
 export const REMOTE_HISTORY_LIMIT = 20;
+/** Videos of "Up next" sent to phones: the loaded clips after the one playing, in feed order. */
+export const REMOTE_UP_NEXT_LIMIT = 12;
+/** Longest media position a phone may ask for (seconds). */
+export const MAX_SEEK_SECONDS = 86_400;
+/** Zoom range of the desktop picture (same bounds as the player tools). */
+export const REMOTE_ZOOM_MIN = 1;
+export const REMOTE_ZOOM_MAX = 8;
+/** Largest scroll step of one command, in heights of the desktop panel. */
+export const MAX_SCROLL_STEP = 3;
 const roundedHundredth = (value: number) => Math.round(value * 100) / 100;
+const roundedThousandth = (value: number) => Math.round(value * 1000) / 1000;
+const unit = z.pipe(z.number().check(z.minimum(0), z.maximum(1)), z.transform(roundedThousandth));
 const commentValue = (name: CommentSetting) => {
   const [minimum, maximum] = COMMENT_SETTINGS[name];
   return z.int().check(
@@ -87,8 +98,33 @@ const postActionCommand = z.object({
   enabled: z.boolean(),
 });
 const shuffleCommand = z.object({ command: z.literal('shuffle'), id: requestId });
-/** Plays a video of the session history again (its platform-scoped media key). */
+/** Plays a video of the session by its platform-scoped media key: one of the history or of "Up next". */
 const historyPlayCommand = z.object({ command: z.literal('history-play'), key: z.string().check(z.regex(HISTORY_KEY)) });
+/** Moves the video to a position; `key` names the video the phone saw, so a late seek never moves another one. */
+const seekCommand = z.object({
+  command: z.literal('seek'),
+  key: z.string().check(z.regex(HISTORY_KEY)),
+  time: z.pipe(z.number().check(z.minimum(0), z.maximum(MAX_SEEK_SECONDS)), z.transform(roundedHundredth)),
+});
+/** Zoom of the desktop picture: the scale and the picture point at the center (0–1), an absolute state. */
+const zoomCommand = z.object({
+  command: z.literal('zoom'),
+  scale: z.pipe(z.number().check(z.minimum(REMOTE_ZOOM_MIN), z.maximum(REMOTE_ZOOM_MAX)), z.transform(roundedHundredth)),
+  x: unit,
+  y: unit,
+});
+/** Scrolls the panel open beside the desktop video by a fraction of its height (positive: further down). */
+const scrollCommand = z.object({
+  command: z.literal('scroll'),
+  delta: z.pipe(
+    z.number().check(
+      z.minimum(-MAX_SCROLL_STEP),
+      z.maximum(MAX_SCROLL_STEP),
+      z.refine(value => value !== 0),
+    ),
+    z.transform(roundedThousandth),
+  ),
+});
 const searchCommand = z.object({
   command: z.literal('search'),
   id: requestId,
@@ -113,6 +149,9 @@ const parameterCommand = z.discriminatedUnion('command', [
   shuffleCommand,
   searchCommand,
   historyPlayCommand,
+  seekCommand,
+  zoomCommand,
+  scrollCommand,
 ]);
 
 /** Every command the phone can send to the player, after validation and normalization. */
@@ -140,6 +179,8 @@ export const COALESCED_COMMANDS = new Set<string>([
   'comment-size',
   'comment-transparency',
   'comment-speed',
+  'seek',
+  'zoom',
 ]);
 
 export const DISCOVERY_PHASES = ['loading', 'ready', 'empty', 'error'] as const;
@@ -161,6 +202,9 @@ export interface RemotePost {
   avatar: string;
   /** Post date (≤ 80 characters, '' when unknown). */
   date: string;
+  /** Links to the post and its author on the platform's site ('' when unknown); phones open them in a new tab. */
+  url: string;
+  profileURL: string;
   likeCount: number | undefined;
   repostCount: number | undefined;
   bookmarkCount: number | undefined;
@@ -171,14 +215,16 @@ export interface RemotePost {
   pending: PostAction[];
 }
 
-/** A video watched in this session, as the phone's history lists it. */
+/** A video watched in this session, as the phone's history lists it (also used for "Up next"). */
 export interface RemoteHistoryItem {
   key: string;
   author: string;
   name: string;
   text: string;
   poster: string;
-  /** When it was watched (ms since the epoch). */
+  /** Length in seconds when the platform sent it, 0 otherwise. */
+  duration: number;
+  /** When it was watched (ms since the epoch; 0 in "Up next"). */
   at: number;
   current: boolean;
   /** Still in the desktop feed (otherwise listed but not playable). */
@@ -202,6 +248,36 @@ export interface RemoteComment {
   name: string;
   nested: boolean;
   text: string;
+  /** Author picture on the X image CDN ('' when unknown). */
+  avatar: string;
+  /** Reply date (≤ 80 characters, '' when unknown). */
+  date: string;
+  likeCount: number | undefined;
+  verified: boolean;
+}
+
+/** Where "Up next" comes from: the desktop feed's provenance, shown as the list's title. */
+export const UP_NEXT_SOURCES = ['home', 'page', 'related', 'search', 'shuffle'] as const;
+export type UpNextSource = (typeof UP_NEXT_SOURCES)[number];
+export const UP_NEXT_PHASES = ['idle', 'loading', 'error', 'end'] as const;
+export type UpNextPhase = (typeof UP_NEXT_PHASES)[number];
+
+export interface RemoteUpNext {
+  source: UpNextSource;
+  /** Search topic when `source` is 'search'. */
+  topic: string;
+  phase: UpNextPhase;
+  items: RemoteHistoryItem[];
+}
+
+export const REMOTE_PANELS = ['up-next', 'replies', 'history', 'x-feed'] as const;
+export type RemotePanel = (typeof REMOTE_PANELS)[number];
+
+/** Zoom of the desktop picture: scale (1 = none) and the picture point at the center of the view (0–1). */
+export interface RemoteZoom {
+  scale: number;
+  x: number;
+  y: number;
 }
 
 export interface RemoteComments {
@@ -238,6 +314,17 @@ export interface RemoteStatus {
   postResults: PostResult[];
   history: RemoteHistoryItem[];
   volume: number;
+  /** Media key of the video on screen ('' when none), its position and length in seconds (0 when unknown). */
+  key: string;
+  time: number;
+  duration: number;
+  /** The video waits for data. */
+  stalled: boolean;
+  /** Zoom of the desktop picture; null when the player cannot zoom the current video. */
+  zoom: RemoteZoom | null;
+  /** Panel visible beside the desktop video (what the phone's touch pad scrolls); null when none is. */
+  panel: RemotePanel | null;
+  upNext: RemoteUpNext | null;
   media: DesktopMediaState | null;
   /** Platform of the desktop player and what it supports; phones hide the rest. */
   platform: RemotePlatform | null;
@@ -281,11 +368,30 @@ function remoteComments(value: unknown): RemoteComments | null {
               name: boundedText(reply.name, 70),
               nested: reply.nested === true,
               text: reply.text.slice(0, 440),
+              avatar: screenAvatar(reply.avatar),
+              date: typeof reply.date === 'string' && reply.date.length <= 80 ? reply.date : '',
+              likeCount: counter(reply.likeCount),
+              verified: reply.verified === true,
             },
           ];
         })
       : [],
   };
+}
+
+const POST_PATH = /^\/(?:i|\w{1,15})\/status\/\d{1,25}$/;
+const PROFILE_PATH = /^\/\w{1,15}$/;
+/** A link to a post or a profile on the platform's site (exact origin, no query), or ''. */
+function siteLink(value: unknown, path: RegExp): string {
+  if (typeof value !== 'string' || value.length > 200) return '';
+  try {
+    const url = new URL(value);
+    return url.origin === SITE && !url.username && !url.password && !url.search && !url.hash && path.test(url.pathname)
+      ? url.href
+      : '';
+  } catch {
+    return '';
+  }
 }
 
 function remotePost(value: unknown): RemotePost | null {
@@ -300,6 +406,8 @@ function remotePost(value: unknown): RemotePost | null {
     poster: remoteThumbnail(input.poster),
     avatar: screenAvatar(input.avatar),
     date: typeof input.date === 'string' && input.date.length <= 80 ? input.date : '',
+    url: siteLink(input.url, POST_PATH),
+    profileURL: siteLink(input.profileURL, PROFILE_PATH),
     likeCount: counter(input.likeCount),
     repostCount: counter(input.repostCount),
     bookmarkCount: counter(input.bookmarkCount),
@@ -311,9 +419,12 @@ function remotePost(value: unknown): RemotePost | null {
   };
 }
 
-function remoteHistory(value: unknown): RemoteHistoryItem[] {
+const seconds = (value: unknown, maximum = MAX_SEEK_SECONDS) =>
+  isFiniteNumber(value) && value > 0 ? Math.min(Math.round(value * 100) / 100, maximum) : 0;
+
+function remoteHistory(value: unknown, limit = REMOTE_HISTORY_LIMIT): RemoteHistoryItem[] {
   if (!Array.isArray(value)) return [];
-  return value.slice(0, REMOTE_HISTORY_LIMIT).flatMap(item => {
+  return value.slice(0, limit).flatMap(item => {
     const entry = record(item);
     if (!entry || typeof entry.key !== 'string' || !HISTORY_KEY.test(entry.key)) return [];
     return [
@@ -323,6 +434,7 @@ function remoteHistory(value: unknown): RemoteHistoryItem[] {
         name: boundedText(entry.name, 80),
         text: boundedText(entry.text, 160),
         poster: remoteThumbnail(entry.poster),
+        duration: seconds(entry.duration),
         at: isFiniteNumber(entry.at) && entry.at > 0 ? Math.round(entry.at) : 0,
         current: entry.current === true,
         available: entry.available !== false,
@@ -342,6 +454,30 @@ function postResults(value: unknown): PostResult[] {
     const error = isPostError(entry.error) ? entry.error : '';
     return entry.ok === true || error ? [{ id: entry.id, postId: entry.postId, kind: entry.kind, ok: !error, error }] : [];
   });
+}
+
+function remoteUpNext(value: unknown): RemoteUpNext | null {
+  const input = record(value);
+  if (!input) return null;
+  const source = (UP_NEXT_SOURCES as readonly unknown[]).includes(input.source) ? (input.source as UpNextSource) : 'page';
+  const phase = (UP_NEXT_PHASES as readonly unknown[]).includes(input.phase) ? (input.phase as UpNextPhase) : 'idle';
+  return {
+    source,
+    topic: source === 'search' ? remoteTopic(input.topic) : '',
+    phase,
+    items: remoteHistory(input.items, REMOTE_UP_NEXT_LIMIT).map(item => ({ ...item, at: 0, current: false, available: true })),
+  };
+}
+
+function remoteZoom(value: unknown): RemoteZoom | null {
+  const input = record(value);
+  if (!input || !isFiniteNumber(input.scale) || !isFiniteNumber(input.x) || !isFiniteNumber(input.y)) return null;
+  const round = (number: number) => Math.round(number * 1000) / 1000;
+  return {
+    scale: Math.round(clamp(input.scale, REMOTE_ZOOM_MIN, REMOTE_ZOOM_MAX) * 100) / 100,
+    x: round(clamp(input.x, 0, 1)),
+    y: round(clamp(input.y, 0, 1)),
+  };
 }
 
 function discoveryStatus(value: unknown): DiscoveryStatus | null {
@@ -381,6 +517,13 @@ export function remoteStatus(value?: unknown): RemoteStatus {
     postResults: postResults(input.postResults),
     history: ready ? remoteHistory(input.history) : [],
     volume: isFiniteNumber(input.volume) ? clamp(input.volume, 0, 1) : 1,
+    key: ready && typeof input.key === 'string' && HISTORY_KEY.test(input.key) ? input.key : '',
+    time: ready && isFiniteNumber(input.time) ? clamp(Math.round(input.time * 100) / 100, 0, MAX_SEEK_SECONDS) : 0,
+    duration: ready ? seconds(input.duration) : 0,
+    stalled: ready && input.stalled === true,
+    zoom: ready ? remoteZoom(input.zoom) : null,
+    panel: ready && (REMOTE_PANELS as readonly unknown[]).includes(input.panel) ? (input.panel as RemotePanel) : null,
+    upNext: ready ? remoteUpNext(input.upNext) : null,
     media: ready ? desktopMedia(input.media) : null,
     platform: ready ? remotePlatform(input.platform) : null,
   };

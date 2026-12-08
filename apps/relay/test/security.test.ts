@@ -18,6 +18,7 @@ beforeAll(async () => {
       ['/source.zip', { data: Buffer.from('source archive'), type: 'application/zip' }],
       ['/favicon.svg', { data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), type: 'image/svg+xml' }],
       ['/favicon.ico', { data: Buffer.from([0, 0, 1, 0]), type: 'image/x-icon' }],
+      ['/manifest.webmanifest', { data: Buffer.from('{}'), type: 'application/manifest+json; charset=utf-8' }],
     ]),
     fetchMedia: async () => {
       throw new Error('The media proxy must not fetch for unauthorized requests.');
@@ -93,10 +94,11 @@ describe('relay network boundary', () => {
     assert.equal((await request('/source.zip', { headers: { host: 'attacker.example:4781' } })).status, 403);
   });
 
-  test('brand files are served with their image type, nosniff and no script permissions', async () => {
+  test('brand files and the web app manifest are served with their type, nosniff and no script permissions', async () => {
     for (const [path, type] of [
       ['/favicon.svg', 'image/svg+xml'],
       ['/favicon.ico', 'image/x-icon'],
+      ['/manifest.webmanifest', 'application/manifest+json; charset=utf-8'],
     ]) {
       const response = await request(path);
       assert.equal(response.status, 200, path);
@@ -105,6 +107,7 @@ describe('relay network boundary', () => {
       assert.match(String(response.headers['content-security-policy']), /default-src 'self'/);
     }
     assert.equal((await request('/favicon.svg', { headers: { host: 'attacker.example:4781' } })).status, 403);
+    assert.equal((await request('/manifest.webmanifest', { headers: { host: 'attacker.example:4781' } })).status, 403);
     assert.equal((await request('/../package.json')).status, 404);
   });
 

@@ -140,6 +140,8 @@ for (const file of [
   'public/favicon.svg',
   'public/favicon.ico',
   'public/apple-touch-icon.png',
+  'public/icon-512.png',
+  'public/manifest.webmanifest',
   'public/scrollkit-mark.svg',
   'public/scrollkit-logo.svg',
   'THIRD_PARTY_LICENSES.txt',
@@ -152,6 +154,7 @@ for (const [shipped, source] of [
   ['public/favicon.svg', 'icons/favicon.svg'],
   ['public/favicon.ico', 'icons/favicon.ico'],
   ['public/scrollkit-mark.svg', 'logo/scrollkit-mark.svg'],
+  ['public/icon-512.png', 'icons/icon512.png'],
 ]) {
   const file = path.join(relay, shipped);
   if (existsSync(file))

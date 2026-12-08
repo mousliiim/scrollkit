@@ -8,6 +8,7 @@ import cameraIcon from 'lucide-static/icons/camera.svg?raw';
 import castIcon from 'lucide-static/icons/cast.svg?raw';
 import checkIcon from 'lucide-static/icons/check.svg?raw';
 import qualityIcon from 'lucide-static/icons/chevron-down.svg?raw';
+import leftIcon from 'lucide-static/icons/chevron-left.svg?raw';
 import chevronRightIcon from 'lucide-static/icons/chevron-right.svg?raw';
 import upIcon from 'lucide-static/icons/chevron-up.svg?raw';
 import ellipseIcon from 'lucide-static/icons/circle.svg?raw';
@@ -19,7 +20,9 @@ import shuffleIcon from 'lucide-static/icons/dices.svg?raw';
 import downloadIcon from 'lucide-static/icons/download.svg?raw';
 import moreIcon from 'lucide-static/icons/ellipsis.svg?raw';
 import eraserIcon from 'lucide-static/icons/eraser.svg?raw';
+import speedIcon from 'lucide-static/icons/gauge.svg?raw';
 import originIcon from 'lucide-static/icons/globe.svg?raw';
+import padIcon from 'lucide-static/icons/hand.svg?raw';
 import likeIcon from 'lucide-static/icons/heart.svg?raw';
 import highlighterIcon from 'lucide-static/icons/highlighter.svg?raw';
 import historyIcon from 'lucide-static/icons/history.svg?raw';
@@ -27,6 +30,8 @@ import shortcutsIcon from 'lucide-static/icons/keyboard.svg?raw';
 import translateIcon from 'lucide-static/icons/languages.svg?raw';
 import shareIcon from 'lucide-static/icons/link-2.svg?raw';
 import autoIcon from 'lucide-static/icons/list-end.svg?raw';
+import upNextIcon from 'lucide-static/icons/list-video.svg?raw';
+import loadingIcon from 'lucide-static/icons/loader-circle.svg?raw';
 import locationIcon from 'lucide-static/icons/map-pin.svg?raw';
 import fullscreenIcon from 'lucide-static/icons/maximize.svg?raw';
 import repliesIcon from 'lucide-static/icons/message-circle.svg?raw';
@@ -47,13 +52,16 @@ import redoIcon from 'lucide-static/icons/redo-2.svg?raw';
 import refreshIcon from 'lucide-static/icons/refresh-cw.svg?raw';
 import repostIcon from 'lucide-static/icons/repeat-2.svg?raw';
 import resetIcon from 'lucide-static/icons/rotate-ccw.svg?raw';
+import forwardIcon from 'lucide-static/icons/rotate-cw.svg?raw';
 import scanIcon from 'lucide-static/icons/scan.svg?raw';
 import toolsIcon from 'lucide-static/icons/scan-search.svg?raw';
 import searchIcon from 'lucide-static/icons/search.svg?raw';
 import settingsIcon from 'lucide-static/icons/settings.svg?raw';
 import appearanceIcon from 'lucide-static/icons/settings-2.svg?raw';
 import accuracyIcon from 'lucide-static/icons/shield-alert.svg?raw';
+import previousIcon from 'lucide-static/icons/skip-back.svg?raw';
 import nextIcon from 'lucide-static/icons/skip-forward.svg?raw';
+import controlsIcon from 'lucide-static/icons/sliders-horizontal.svg?raw';
 import phoneIcon from 'lucide-static/icons/smartphone.svg?raw';
 import rectangleIcon from 'lucide-static/icons/square.svg?raw';
 import sunIcon from 'lucide-static/icons/sun.svg?raw';
@@ -61,10 +69,12 @@ import ambientIcon from 'lucide-static/icons/sun-dim.svg?raw';
 import trashIcon from 'lucide-static/icons/trash-2.svg?raw';
 import warningIcon from 'lucide-static/icons/triangle-alert.svg?raw';
 import turtleIcon from 'lucide-static/icons/turtle.svg?raw';
+import tvIcon from 'lucide-static/icons/tv.svg?raw';
 import undoIcon from 'lucide-static/icons/undo-2.svg?raw';
 import profileIcon from 'lucide-static/icons/user-round.svg?raw';
 import volumeIcon from 'lucide-static/icons/volume-2.svg?raw';
 import muteIcon from 'lucide-static/icons/volume-x.svg?raw';
+import offlineIcon from 'lucide-static/icons/wifi-off.svg?raw';
 import closeIcon from 'lucide-static/icons/x.svg?raw';
 import zoomInIcon from 'lucide-static/icons/zoom-in.svg?raw';
 import zoomOutIcon from 'lucide-static/icons/zoom-out.svg?raw';
@@ -144,6 +154,16 @@ const icons = {
   eraser: eraserIcon,
   undo: undoIcon,
   redo: redoIcon,
+  previous: previousIcon,
+  pad: padIcon,
+  controls: controlsIcon,
+  'up-next': upNextIcon,
+  tv: tvIcon,
+  forward: forwardIcon,
+  offline: offlineIcon,
+  loading: loadingIcon,
+  left: leftIcon,
+  speed: speedIcon,
 } as const;
 export type IconName = keyof typeof icons;
 

@@ -3,7 +3,17 @@ import { call, receivedId } from './api';
 import { useFeedback } from './feedback';
 import { useRemote } from './store';
 
-const ADJUSTMENTS = new Set(['speed', 'speed-preview', 'volume', 'comment-size', 'comment-transparency', 'comment-speed']);
+/** Continuous adjustments: the next regular status shows their result, no extra refresh is needed. */
+const ADJUSTMENTS = new Set([
+  'speed',
+  'speed-preview',
+  'volume',
+  'comment-size',
+  'comment-transparency',
+  'comment-speed',
+  'zoom',
+  'scroll',
+]);
 /** Delay before refreshing the state after a command, so the player had time to apply it. */
 const REFRESH_AFTER_MS = 330;
 

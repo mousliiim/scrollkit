@@ -1,8 +1,9 @@
 import type { RemoteComment } from '@scrollkit/protocol';
-import { useLanguage } from '@scrollkit/ui/react';
+import { LucideIcon, useLanguage } from '@scrollkit/ui/react';
 import { useEffect, useRef, useState } from 'react';
 import { send } from '../commands';
 import { useFeedback } from '../feedback';
+import { formatPostDate } from '../playback';
 import { useRemote } from '../store';
 
 const PHASE_MESSAGES: Record<string, string> = {
@@ -11,20 +12,44 @@ const PHASE_MESSAGES: Record<string, string> = {
   error: 'Impossible de charger les réponses depuis X.',
 };
 
+const compact = (language: string, value: number) =>
+  new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+
+function Avatar({ src, name }: { src: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="comment-avatar" aria-hidden="true">
+      {src && !failed ? (
+        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+      ) : (
+        (name || '?').slice(0, 1).toUpperCase()
+      )}
+    </span>
+  );
+}
+
 function CommentList({ items }: { items: RemoteComment[] }) {
+  const { language, t } = useLanguage();
   return (
     <ol id="phone-comments">
       {items.map(reply => (
         <li key={reply.id} data-nested={reply.nested ? '' : undefined}>
-          <span className="comment-avatar" aria-hidden="true">
-            {(reply.name || reply.author || '?').slice(0, 1).toUpperCase()}
-          </span>
-          <div>
+          <Avatar src={reply.avatar} name={reply.name || reply.author} />
+          <div className="comment-body">
             <p className="comment-author">
               <strong>{reply.name || (reply.author ? `@${reply.author}` : '')}</strong>
+              {reply.verified ? <LucideIcon name="verified" className="comment-verified" /> : null}
               {reply.name && reply.author ? <small>@{reply.author}</small> : null}
+              {reply.date ? <small className="comment-date">· {formatPostDate(reply.date, language)}</small> : null}
             </p>
-            <p>{reply.text}</p>
+            <p className="comment-text">{reply.text}</p>
+            {reply.likeCount ? (
+              <p className="comment-likes">
+                <LucideIcon name="like" />
+                <span>{compact(language, reply.likeCount)}</span>
+                <span className="visually-hidden">{t('J’aime')}</span>
+              </p>
+            ) : null}
           </div>
         </li>
       ))}
@@ -37,7 +62,7 @@ function CommentList({ items }: { items: RemoteComment[] }) {
  * the player keeps loading replies only while a phone shows this panel.
  */
 export function CommentsPanel({ open }: { open: boolean }) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const { playable, state } = useRemote();
   const feedback = useFeedback(store => store.commentsFeedback);
   const [items, setItems] = useState<RemoteComment[]>([]);
@@ -69,21 +94,35 @@ export function CommentsPanel({ open }: { open: boolean }) {
   }, [open, matching]);
 
   const phase = matching ? matching.phase : 'loading';
+  const compactCount = (value: number) => compact(language, value);
   const message = !playable ? 'Ouvre le lecteur ScrollKit sur ton ordinateur.' : (PHASE_MESSAGES[phase] ?? '');
   return (
-    <section id="comments-panel" className="card comments-card" aria-labelledby="comments-title">
-      <div className="module-heading">
-        <h2 id="comments-title">{t('Commentaires')}</h2>
-        {state?.post?.author ? <span className="module-meta">@{state.post.author}</span> : null}
+    <section id="comments-panel" className="comments" aria-labelledby="comments-title">
+      <div className="list-head">
+        <h2 id="comments-title">{t('Réponses')}</h2>
+        {state?.post?.replyCount ? <span className="list-count">{compactCount(state.post.replyCount)}</span> : null}
       </div>
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the scrollable list must be keyboard scrollable. */}
-      <section ref={scroller} className="comments-scroll" tabIndex={0} aria-label={t('Commentaires')}>
+      <section ref={scroller} className="comments-scroll" aria-label={t('Réponses')}>
         <CommentList items={items} />
-        <p id="comments-feedback" role="status">
+        {phase === 'loading' && !items.length && playable ? (
+          <ul className="comment-skeletons" aria-hidden="true">
+            {[0, 1, 2].map(index => (
+              <li key={index}>
+                <span className="comment-avatar skeleton" />
+                <span className="row-body">
+                  <span className="skeleton-line short" />
+                  <span className="skeleton-line" />
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <p id="comments-feedback" className="list-empty" role="status">
           {t(feedback || message)}
         </p>
         <button
           type="button"
+          className="more-button"
           data-command="phone-replies-more"
           hidden={!matching || (!matching.more && phase !== 'error')}
           disabled={!playable || phase === 'loading'}

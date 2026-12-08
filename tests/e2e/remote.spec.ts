@@ -73,6 +73,30 @@ const THREAD = [
 ];
 const scrollOf = (panel: string) =>
   desktop.locator(`#scrollkit-player ${panel} .thread-scroll`).evaluate(element => Math.round(element.scrollTop));
+/** Fingers on the phone's touch pad: touch events as a phone sends them (one move event per finger), `[x, y]` from its center. */
+async function touchPad(steps: [number, number][][]): Promise<void> {
+  await phone.locator('#touchpad').evaluate((pad, frames) => {
+    const box = pad.getBoundingClientRect();
+    const touch = (identifier: number, [x, y]: [number, number]) =>
+      new Touch({ identifier, target: pad, clientX: box.x + box.width / 2 + x, clientY: box.y + box.height / 2 + y });
+    const fire = (type: string, changed: Touch[], down: Touch[]) =>
+      pad.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, changedTouches: changed, touches: down }));
+    const first = frames[0] ?? [];
+    let down = first.map((point, index) => touch(index + 1, point));
+    fire('touchstart', down, down);
+    for (const frame of frames.slice(1)) {
+      for (const [index, point] of frame.entries()) {
+        const moved = touch(index + 1, point);
+        down = down.map(item => (item.identifier === moved.identifier ? moved : item));
+        fire('touchmove', [moved], down);
+      }
+    }
+    for (const lifted of [...down]) {
+      down = down.filter(item => item.identifier !== lifted.identifier);
+      fire('touchend', [lifted], down);
+    }
+  }, steps);
+}
 
 test.beforeAll(async () => {
   relay = await startRelay();
@@ -134,13 +158,40 @@ test('phone transport commands reach the desktop player quickly', async () => {
 });
 
 test('speed and volume sliders on the phone set the desktop video', async () => {
+  await phone.locator('#open-speed').click();
+  await expect(phone.locator('#speed-sheet')).toBeVisible();
   await phone.locator('#speed-range').fill('1.5');
   await expect.poll(async () => (await desktopState()).rate, { timeout: 5000 }).toBe(1.5);
+  await expect(phone.locator('#open-speed')).toContainText(/1[.,]5×/);
   await command('reset-speed').click();
   await expect.poll(async () => (await desktopState()).rate, { timeout: 5000 }).toBe(1);
-  await phone.locator('#remote-volume').fill('40');
+  await phone.locator('#speed-sheet form[method="dialog"] button').click();
+  await expect(phone.locator('#speed-sheet')).toBeHidden();
+
+  // The volume slider answers the keyboard like a native range (and the finger anywhere on its row).
+  const volume = phone.locator('#remote-volume');
+  await volume.focus();
+  await phone.keyboard.press('Home');
+  for (let step = 0; step < 8; step++) await phone.keyboard.press('ArrowRight');
   await expect.poll(async () => (await desktopState()).volume, { timeout: 5000 }).toBe(0.4);
-  await phone.locator('#remote-volume').fill('100');
+  await expect(volume).toHaveAttribute('aria-valuenow', '40');
+  await phone.keyboard.press('End');
+  await expect.poll(async () => (await desktopState()).volume, { timeout: 5000 }).toBe(1);
+});
+
+test('the phone shows the position and seeks the desktop video', async () => {
+  await command('toggle-play').click();
+  await expect.poll(async () => (await desktopState()).paused).toBe(true);
+  const seek = phone.locator('#remote-seek');
+  await expect(seek).not.toHaveAttribute('aria-disabled', 'true');
+  await seek.focus();
+  await phone.keyboard.press('Home');
+  await expect.poll(async () => (await desktopState()).time, { timeout: 5000 }).toBeLessThan(0.3);
+  await phone.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await desktopState()).time, { timeout: 5000 }).toBeGreaterThan(2);
+  await expect(phone.locator('#remote-time')).not.toHaveText('0:00', { timeout: 5000 });
+  await command('toggle-play').click();
+  await expect.poll(async () => (await desktopState()).paused).toBe(false);
 });
 
 test('the display dialog changes framing and the comments dialog lists replies', async () => {
@@ -161,17 +212,90 @@ test('the display dialog changes framing and the comments dialog lists replies',
   await expect(phone.locator('#view-replies')).toBeHidden();
 });
 
-test('the phone scroll buttons move the replies list of the desktop player', async () => {
-  await expect(desktop.locator('#scrollkit-player #thread .reply-list li')).toHaveCount(THREAD.length);
+test('touch pad gestures change video, scroll the desktop panel and zoom the picture', async () => {
+  // Reading the replies on the phone loads them; the desktop shows its own replies panel beside the video.
   await phone.locator('#tab-replies').click();
-  await command('replies-down').click();
+  await expect(phone.locator('#phone-comments li').first()).toBeVisible({ timeout: 15_000 });
+  await phone.locator('#tab-remote').click();
+  await phone.locator('#open-playback').click();
+  const repliesSwitch = phone.locator('#playback-dialog [data-command="replies"]');
+  if ((await repliesSwitch.getAttribute('aria-checked')) !== 'true') await repliesSwitch.click();
+  await expect(repliesSwitch).toHaveAttribute('aria-checked', 'true');
+  await phone.locator('#playback-dialog form[method="dialog"] button').click();
+  await expect(desktop.locator('#scrollkit-player #thread .reply-list li')).toHaveCount(THREAD.length);
+
+  await phone.locator('#mode-pad').click();
+  await expect(phone.locator('#touchpad')).toBeVisible();
+
+  // Swipe up: next video; swipe down: back.
+  const before = await desktopIndex();
+  await touchPad([[[0, 80]], [[0, 40]], [[0, 0]], [[0, -40]], [[0, -60]]]);
+  await expect.poll(desktopIndex).not.toBe(before);
+  await touchPad([[[0, -60]], [[0, -20]], [[0, 20]], [[0, 60]], [[0, 80]]]);
+  await expect.poll(desktopIndex).toBe(before);
+
+  // Two fingers up: the visible desktop panel scrolls down, and back.
+  await touchPad([
+    [
+      [-40, 80],
+      [40, 80],
+    ],
+    [
+      [-40, 40],
+      [40, 40],
+    ],
+    [
+      [-40, 0],
+      [40, 0],
+    ],
+    [
+      [-40, -60],
+      [40, -60],
+    ],
+  ]);
   await expect.poll(() => scrollOf('#thread')).toBeGreaterThan(40);
   const lowered = await scrollOf('#thread');
-  await command('replies-up').click();
+  await touchPad([
+    [
+      [-40, -60],
+      [40, -60],
+    ],
+    [
+      [-40, 0],
+      [40, 0],
+    ],
+    [
+      [-40, 60],
+      [40, 60],
+    ],
+  ]);
   await expect.poll(() => scrollOf('#thread')).toBeLessThan(lowered);
-  // The other panels of the column keep their own scroll position.
   expect(await scrollOf('#up-next')).toBe(0);
-  await phone.locator('#tab-remote').click();
+
+  // Zoom buttons and a pinch zoom the desktop picture; reset brings it back.
+  await expect(phone.locator('[data-zoom="in"]')).toBeEnabled({ timeout: 5000 });
+  await phone.locator('[data-zoom="in"]').click();
+  await expect(desktop.locator('#scrollkit-player')).toHaveAttribute('data-zoomed', '', { timeout: 5000 });
+  await expect(phone.locator('#zoom-level')).toHaveText(/1[.,]5×/);
+  await touchPad([
+    [
+      [-30, 0],
+      [30, 0],
+    ],
+    [
+      [-50, 0],
+      [50, 0],
+    ],
+    [
+      [-80, 0],
+      [80, 0],
+    ],
+  ]);
+  await expect(desktop.locator('#scrollkit-player .zoom-level')).not.toHaveText(/^1[.,]5×$/, { timeout: 5000 });
+  await phone.locator('[data-zoom="reset"]').click();
+  await expect(desktop.locator('#scrollkit-player')).not.toHaveAttribute('data-zoomed', '', { timeout: 5000 });
+
+  await phone.locator('#mode-buttons').click();
 });
 
 test('a post action from the phone is applied on X and reported back', async () => {
@@ -295,8 +419,24 @@ test('remote commands keep working after the service worker is stopped', async (
   await expect.poll(desktopIndex, { timeout: 15_000 }).not.toBe(before);
 });
 
+test('the phone lists what plays next and plays one of them', async () => {
+  await phone.locator('#tab-lists').click();
+  const rows = phone.locator('#phone-up-next .history-item');
+  await expect.poll(() => rows.count(), { timeout: 15_000 }).toBeGreaterThan(0);
+  const before = await desktopIndex();
+  // Right after the service worker restart, the relay can briefly report no playable video: tap again then.
+  await expect(async () => {
+    await rows.first().click();
+    await expect.poll(desktopIndex, { timeout: 3000 }).not.toBe(before);
+  }).toPass({ timeout: 15_000 });
+  // The mini player keeps the controls at hand outside the main view.
+  await expect(phone.locator('#mini-player')).toBeVisible();
+  await phone.locator('#tab-remote').click();
+});
+
 test('the phone lists the session history and plays a previous video again', async () => {
-  await phone.locator('#tab-history').click();
+  await phone.locator('#tab-lists').click();
+  await phone.locator('#segment-history').click();
   const items = phone.locator('#phone-history .history-item');
   await expect.poll(() => items.count(), { timeout: 15_000 }).toBeGreaterThan(1);
   await expect(items.first()).toHaveAttribute('aria-current', 'true');
@@ -310,8 +450,10 @@ test('the phone lists the session history and plays a previous video again', asy
 });
 
 test('shuffle and topic search from the phone start new desktop feeds', async () => {
-  // Discovery sits at the top of the remote view.
-  await expect(phone.locator('#view-remote #topic')).toBeVisible();
+  // Discovery sits at the top of "Up next" (the view kept the History segment chosen before).
+  await phone.locator('#tab-lists').click();
+  await phone.locator('#segment-up-next').click();
+  await expect(phone.locator('#view-lists #topic')).toBeVisible();
   await phone.locator('#shuffle').click();
   await expect(phone.locator('#discover-status')).toHaveAttribute('data-phase', /loading|ready|empty/);
 

@@ -6,16 +6,32 @@
 
 - **Ouvrir le lecteur** : le bouton ScrollKit d’une vidéo démarre sur celle-ci ; le raccourci ou le popup part de la
   page actuelle.
-- **Naviguer** : faites défiler ou utilisez ↑/↓. Appuyez sur `?` pour voir tous les raccourcis.
+- **Naviguer** : faites défiler ou utilisez ↑/↓. Appuyez sur `?` pour voir tous les raccourcis. La flèche en haut à
+  gauche (ou `Échap`) revient sur X.
+- **Recherche** : le champ du haut (`/`) trouve des vidéos sur un sujet dans X et les lit comme un nouveau fil. Vos
+  recherches récentes s’affichent sous le champ (`Maj`+`Suppr` ou le ✕ d’une ligne en oublie une). Dans une fenêtre
+  étroite, la loupe ouvre le champ.
 - **Fil aléatoire** : le bouton en forme de dé, dans l’en-tête, remplace le fil par une sélection de vidéos au hasard,
   comme sur la télécommande.
-- **Colonne latérale** : trois onglets à côté de la vidéo. **À suivre** liste les prochaines vidéos du fil
-  (sélectionnez-en une pour la lire) et porte l’interrupteur **Lecture continue**. **Réponses** (`R`) : `A` active
-  le défilement auto et le bouton `1×` voisin règle le rythme ; faire défiler la liste vous-même le met en pause
-  quelques secondes. **Historique** (`H`) liste les vidéos vues dans cette session.
+- **Colonne latérale** : quatre onglets à côté de la vidéo. **À suivre** liste les prochaines vidéos du fil
+  (sélectionnez-en une pour la lire), avec leur durée quand X la donne, et porte l’interrupteur **Lecture continue**.
+  **Réponses** (`R`) : `A` active le défilement auto et le bouton `1×` voisin règle le rythme ; faire défiler la liste
+  vous-même le met en pause quelques secondes. **Historique** (`H`) liste les vidéos vues dans cette session ; une
+  vidéo d’un fil précédent (après le dé, par exemple) se relance avec des vidéos liées. Laissez la souris sur une
+  miniature pour prévisualiser quelques secondes de la vidéo. **Fil X** (`X`) affiche les posts de votre fil
+  d’accueil X, texte et photos compris, pendant que la vidéo continue : une vidéo du fil se lit dans le lecteur, les
+  j’aime et signets sont réels, **Traduire** apparaît sous les posts dans une autre langue, et la bulle ouvre le post
+  avec ses réponses (la flèche ou `Échap` revient au fil).
+- **Menus des vidéos** : le bouton `…` d’une vidéo d’À suivre ou de l’Historique (ou un clic droit, ou la touche
+  Menu) l’aime ou l’ajoute aux signets sur X, copie son lien, l’ouvre ou ouvre son auteur sur X, et la retire de
+  l’historique. ↑/↓ passent d’une vidéo ou d’une entrée de menu à l’autre ; `Échap` ferme le menu.
 - **Mode cinéma** : `C` ou le rectangle large dans les commandes. La vidéo prend toute la largeur ; ScrollKit retient
   ce choix. Les couleurs de la vidéo remplissent les bandes à côté d’elle. Le menu des paramètres
   reprend alors l’interrupteur **Lecture continue** de la colonne masquée.
+- **Description** : **Afficher plus** (ou un clic sur le texte sous la vidéo) ouvre le post entier dans un panneau
+  **Description** par-dessus la colonne latérale ; la vidéo ne bouge pas. `Échap`, ✕ ou **Afficher moins** le ferme.
+- **Lumière d’ambiance** : dans les réglages, **Lumière d’ambiance** remplit aussi hors du mode cinéma les bandes vides
+  à côté d’une vidéo verticale ou carrée avec ses couleurs.
 - **Auteurs** : sélectionnez la photo de l’auteur sous la vidéo, ou une photo dans les réponses, pour voir son profil
   (bio, abonnés, date d’inscription). À côté des dates, un globe indique où X situe le compte (pays ou région) ; un
   petit bouclier signale un lieu que X juge possiblement inexact. Les badges gardent les couleurs de X : bleu, doré

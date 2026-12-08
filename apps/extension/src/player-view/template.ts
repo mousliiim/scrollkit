@@ -31,14 +31,27 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
     <div class="shell" role="dialog" aria-label="ScrollKit" tabindex="-1">
       <header class="top">
         <div class="top-start">
+          <button type="button" class="button back" data-action="close" title="Back to feed (Esc)" aria-label="Back to feed (Esc)">${icon('back')}</button>
           <div class="brand">
             <img class="brand-mark" data-logo="dark" src="${markDark}" alt="">
             <img class="brand-mark" data-logo="light" src="${markLight}" alt="">
             <strong class="brand-name">ScrollKit</strong>
           </div>
-          <span class="top-divider" aria-hidden="true"></span>
-          <button type="button" class="button back" data-action="close" title="Back to feed (Esc)" aria-label="Back to feed (Esc)">${icon('back')}<span>Back to feed</span></button>
         </div>
+        <form class="search" role="search" aria-label="Search videos on X" hidden>
+          <button type="button" class="button search-open" title="Search (/)" aria-label="Search (/)">${icon('search')}</button>
+          <div class="search-box">
+            <button type="button" class="button search-back" title="Close search" aria-label="Close search">${icon('back')}</button>
+            <div class="search-field">
+              ${icon('search')}
+              <input type="search" class="search-input" role="combobox" aria-label="Search videos on X" aria-autocomplete="list" aria-expanded="false" aria-controls="search-suggestions" autocomplete="off" spellcheck="false" enterkeyhint="search" maxlength="120" placeholder="Search videos on X">
+              <button type="button" class="search-clear" title="Clear" aria-label="Clear" hidden>${icon('close')}</button>
+              <kbd class="search-key" aria-hidden="true">/</kbd>
+              <button type="submit" class="button search-submit" title="Search" aria-label="Search">${icon('arrow-right')}</button>
+            </div>
+            <div class="search-suggestions" id="search-suggestions" role="listbox" aria-label="Recent searches" hidden></div>
+          </div>
+        </form>
         <div class="tools">
           ${button('shuffle', 'Start a random feed', 'Random feed')}
           ${menuButton('remote', 'Phone remote and screens', `${icon('phone')}<span class="remote-dot" data-state="off"></span><span class="remote-screen-chip" hidden>${icon('cast')}<span>External screen</span></span>`)}
@@ -51,6 +64,11 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
           <div class="ambient" aria-hidden="true"><canvas class="ambient-fill" width="12" height="7"></canvas></div>
           <div class="track" aria-label="Video feed">
             <div class="empty">${icon('reels')}<span role="status">Looking for unseen videos…</span><button type="button" class="button" data-action="retry" hidden>Find more</button></div>
+          </div>
+          <div class="stage-skeleton" aria-hidden="true">
+            <span class="skeleton-progress"></span>
+            <span class="skeleton-group"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="pill"></i></span>
+            <span class="skeleton-group"><i class="pill short"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></span>
           </div>
           <div class="stage-nav" aria-label="Navigate videos">
             ${button('up', 'Previous video (↑)')}
@@ -124,6 +142,11 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
         </div>
         </section>
         <div class="split" role="separator" aria-label="Video and replies split" aria-controls="video-stage" aria-orientation="horizontal" aria-valuemin="24" aria-valuemax="72" aria-valuenow="40" tabindex="0"></div>
+        <div class="post-skeleton" aria-hidden="true">
+          <span class="skeleton-author"><i class="avatar"></i><span><i class="line"></i><i class="line short"></i></span></span>
+          <span class="skeleton-actions"><i class="pill wide"></i><i class="pill"></i><i class="pill"></i></span>
+          <i class="skeleton-text"></i>
+        </div>
         <section class="post-bar" aria-labelledby="post-title" hidden>
           <h2 id="post-title" class="visually-hidden">Post</h2>
           <div class="post">
@@ -158,6 +181,8 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
               ${tab('up-next', 'up-next', 'Up next', 'Up next')}
               ${tab('replies', 'thread', 'Replies', 'Replies (R)', '<span class="replies-count" hidden></span>')}
               ${tab('history', 'history', 'History', 'History (H)')}
+              <span class="tab-separator" aria-hidden="true"></span>
+              ${tab('x-feed', 'x-feed', 'X feed', 'Your X home feed (X)')}
             </div>
             <button type="button" class="button side-collapse" data-action="collapse-panel" aria-expanded="false" title="Hide panel" aria-label="Hide panel">${icon('down')}</button>
           </div>
@@ -169,6 +194,7 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
             <div class="thread-scroll" role="region" aria-label="Next videos in this feed" tabindex="0">
               <ol class="up-next-list"></ol>
               <p class="thread-status up-next-empty" role="status">The next videos of this feed appear here.</p>
+              <button type="button" class="button up-next-retry" data-action="retry" hidden>Find more</button>
             </div>
           </section>
           <section class="thread side-panel" id="thread" role="tabpanel" aria-labelledby="tab-thread" hidden>
@@ -181,6 +207,7 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
             </header>
             <div class="thread-scroll" role="region" aria-label="Replies list" tabindex="0">
               <ul class="reply-list"></ul>
+              <div class="reply-skeleton" aria-hidden="true" hidden></div>
               <p class="thread-status" role="status" hidden></p>
               <button type="button" class="button more" data-action="more" hidden></button>
             </div>
@@ -196,7 +223,39 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
               <p class="thread-status history-empty" role="status">Videos you watch appear here.</p>
             </div>
           </section>
+          <section class="x-feed side-panel" id="x-feed" role="tabpanel" aria-labelledby="tab-x-feed" hidden>
+            <header class="panel-header">
+              <p class="up-next-source"><strong>Feed</strong><span>For you · X</span></p>
+              <button type="button" class="button feed-refresh" data-action="feed-refresh" title="Show new posts" aria-label="Show new posts">${icon('refresh')}<span>New posts</span></button>
+            </header>
+            <div class="thread-scroll" role="region" aria-label="Posts of your X home feed" tabindex="0">
+              <ol class="feed-list"></ol>
+              <p class="thread-status feed-status" role="status" hidden></p>
+              <button type="button" class="button feed-retry" data-action="feed-refresh" hidden>Retry</button>
+            </div>
+            <div class="feed-thread">
+              <header class="panel-header feed-thread-head">
+                <button type="button" class="button feed-thread-back" data-action="feed-thread-close" title="Back to your X feed (Esc)" aria-label="Back to your X feed (Esc)">${icon('back')}</button>
+                <h3 class="feed-thread-title">Post</h3>
+              </header>
+              <div class="thread-scroll feed-thread-scroll" role="region" aria-label="Post and its replies" tabindex="0">
+                <ol class="feed-list feed-thread-list"></ol>
+                <p class="thread-status feed-thread-status" role="status" hidden></p>
+                <button type="button" class="button feed-retry feed-thread-retry" data-action="feed-thread-more" hidden>Retry</button>
+              </div>
+            </div>
+          </section>
         </aside>
+        <section class="description-sheet" aria-labelledby="description-title" hidden>
+          <header class="description-head">
+            <h2 id="description-title" class="description-title">Description</h2>
+            <button type="button" class="button description-close" title="Close (Esc)" aria-label="Close (Esc)">${icon('close')}</button>
+          </header>
+          <div class="description-scroll" role="region" aria-labelledby="description-title" tabindex="0">
+            <div class="description-author"></div>
+            <div class="description-text caption-full" dir="auto"></div>
+          </div>
+        </section>
       </main>
       ${menu(
         'remote',
@@ -221,6 +280,7 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
         ${button('download', 'Download video', 'Download video')}
         ${menuButton('size', 'Mini player size and framing', `${icon('size')}<span>Mini player size</span>`)}
         <button type="button" class="choice settings-auto-next" data-action="auto-next" aria-pressed="false">${icon('auto')}<span>Autoplay</span>${icon('check')}</button>
+        <button type="button" class="choice settings-ambient" data-action="ambient" aria-pressed="false">${icon('ambient')}<span>Ambient light</span>${icon('check')}</button>
         <p class="flyout-heading flyout-section">Appearance</p>
         ${choice('theme', 'system', 'System', 'system')}
         ${choice('theme', 'light', 'Light', 'sun')}
@@ -250,6 +310,7 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
         <dl class="shortcut-list">${SHORTCUTS.map(([task, key]) => `<div><dt>${task}</dt><dd><kbd>${key}</kbd></dd></div>`).join('')}</dl>
       `,
       )}
+      <section class="flyout media-menu" id="menu-media" role="menu" aria-label="Video actions" hidden></section>
       <section class="flyout profile-card" id="menu-profile" aria-label="Profile preview" hidden>
         <div class="profile-banner" aria-hidden="true"></div>
         <div class="profile-header">

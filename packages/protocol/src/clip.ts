@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { boundedText, counter, handle, imageURL, languageTag, record, videoURL } from './values';
+import { boundedText, counter, handle, imageURL, isFiniteNumber, languageTag, record, videoURL } from './values';
 
 export interface VideoVariant {
   url: string;
@@ -37,9 +37,14 @@ export interface Clip {
   /** Language of `text` as the platform detected it (BCP 47, lowercase). */
   lang?: string | undefined;
   date?: string;
+  /** Length in seconds as the platform reported it with the post (never measured by loading the video). */
+  duration?: number | undefined;
   replyCount?: number | undefined;
   stats?: PostStats;
 }
+
+/** Longest duration accepted from a platform (same bound as the media descriptors): ten days. */
+const MAX_DURATION = 864_000;
 
 export const MAX_CLIPS_PER_MESSAGE = 300;
 const MAX_VARIANTS = 16;
@@ -98,6 +103,7 @@ export function acceptClip(value: unknown): Clip | null {
     text: boundedText(input.text, 18000),
     lang: languageTag(input.lang),
     date: boundedText(input.date, 80),
+    duration: isFiniteNumber(input.duration) && input.duration > 0 && input.duration < MAX_DURATION ? input.duration : undefined,
     replyCount: counter(input.replyCount),
     stats: sanitizeStats(input.stats),
   };

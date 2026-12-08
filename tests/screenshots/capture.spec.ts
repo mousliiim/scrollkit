@@ -30,6 +30,7 @@ const LAN_ADDRESS = '192.168.1.20';
 const HOME: Tweet[] = [
   {
     id: '3001',
+    duration: 5_000,
     handle: 'ridgeline',
     name: 'Ridgeline Studio',
     text: 'First light over the ridge. One slow pan, no grading. We waited three mornings for the haze to settle between the layers; on the last one the wind dropped just before sunrise and the whole valley turned blue for about four minutes. Shot handheld on a small mirrorless camera, 24 fps, then stabilized lightly. Full-length version and the location notes are in the replies.',
@@ -41,6 +42,7 @@ const HOME: Tweet[] = [
   },
   {
     id: '3002',
+    duration: 5_000,
     handle: 'nightwalks',
     name: 'Night Walks',
     text: 'City lights after the rain.',
@@ -52,6 +54,7 @@ const HOME: Tweet[] = [
   },
   {
     id: '3003',
+    duration: 5_000,
     handle: 'tidelab',
     name: 'Tide Lab',
     text: 'Twelve seconds of calm water.',
@@ -65,6 +68,7 @@ const HOME: Tweet[] = [
 const MIXER: Tweet[] = [
   {
     id: '3004',
+    duration: 5_000,
     handle: 'formframe',
     name: 'Form & Frame',
     text: 'Three cards, one play button. A motion study.',
@@ -76,6 +80,7 @@ const MIXER: Tweet[] = [
   },
   {
     id: '3005',
+    duration: 5_000,
     handle: 'slowcity',
     name: 'Slow City',
     text: 'Same street, ten minutes later.',
@@ -164,9 +169,16 @@ function image(url: URL) {
     ['#151515', '#5a5a5a'],
   ];
   const [top, bottom] = tones[clip] ?? ['#151515', '#2a2a2a'];
+  // Same orientation as the generated clip (the studio scene is horizontal), as X's posters are.
+  if (clip === 3) {
+    return {
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 160 90"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="160" height="90" fill="url(#g)"/><rect x="34" y="22" width="26" height="40" rx="3" fill="#d9d6cf" opacity=".8"/><rect x="68" y="22" width="26" height="40" rx="3" fill="#a9a6a0" opacity=".8"/><rect x="102" y="22" width="26" height="40" rx="3" fill="#77746f" opacity=".8"/></svg>`,
+    };
+  }
   return {
     contentType: 'image/svg+xml',
-    body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 160"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="90" height="160" fill="url(#g)"/><circle cx="58" cy="62" r="9" fill="#e9e3d6" opacity=".85"/><path d="M0 110 Q25 90 45 104 T90 98 V160 H0Z" fill="#000" opacity=".35"/></svg>`,
+    body: `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="640" viewBox="0 0 90 160"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="90" height="160" fill="url(#g)"/><circle cx="58" cy="62" r="9" fill="#e9e3d6" opacity=".85"/><path d="M0 110 Q25 90 45 104 T90 98 V160 H0Z" fill="#000" opacity=".35"/></svg>`,
   };
 }
 

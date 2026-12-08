@@ -12,6 +12,8 @@ export interface KeyboardView {
   shadow: ShadowRoot;
   activity(): void;
   dismissMenu(restore?: boolean): boolean;
+  /** Closes a layer open over the player (the expanded post description); true when there was one. */
+  dismissLayer(): boolean;
   menuFocusables(): HTMLElement[] | undefined;
 }
 
@@ -37,7 +39,7 @@ export function handlePlayerKeys(
   view.activity();
   const origin = event.composedPath()[0];
   const target = isElement(origin) ? origin : undefined;
-  if (event.key === 'Escape' && view.dismissMenu(true)) {
+  if (event.key === 'Escape' && (view.dismissMenu(true) || view.dismissLayer())) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
@@ -56,6 +58,8 @@ export function handlePlayerKeys(
   if (SCROLL_KEYS.has(event.key) && target?.closest('.thread-scroll, .split')) return;
   // Arrows, Home and End move between tabs (ARIA tabs pattern) instead of seeking or changing video.
   if (TAB_KEYS.has(event.key) && target?.closest('[role="tablist"]')) return;
+  // The search field handles its own Escape (close the suggestions, clear, leave the field).
+  if (event.key === 'Escape' && target?.closest('[role="search"]')) return;
   if (
     event.key !== 'Escape' &&
     (target?.matches('input, textarea, [contenteditable]') || (event.key === ' ' && target?.matches('button, a')))

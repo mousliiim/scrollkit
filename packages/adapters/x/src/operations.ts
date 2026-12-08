@@ -9,6 +9,8 @@ export const QUERY_OPERATIONS: ReadonlySet<string> = new Set([
   'MediaTabVideoMixer',
   'SearchTimeline',
   'AboutAccountQuery',
+  // The reader's home timeline, for the X feed panel.
+  'HomeTimeline',
 ]);
 
 /** "About this account": where X places an account (country or region) and how it connects. */

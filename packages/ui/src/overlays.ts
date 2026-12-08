@@ -19,6 +19,8 @@ export interface Overlays {
   focusables(): HTMLElement[] | undefined;
 }
 
+const MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
+
 /** Structural check: nodes of the Picture-in-Picture window come from another realm than `Node`. */
 const isNode = (value: unknown): value is Node => typeof value === 'object' && value !== null && 'nodeType' in value;
 
@@ -75,6 +77,24 @@ export function createOverlays(root: ShadowRoot | Document, trigger: (name: stri
   for (const panel of root.querySelectorAll<HTMLElement>('.flyout')) {
     panel.tabIndex = -1;
     panel.setAttribute('popover', 'auto');
+    // Up, down, Home and End move between the rows of a menu (sliders and selects keep their own arrows).
+    panel.addEventListener('keydown', event => {
+      const target = event.target;
+      if (!MENU_KEYS.has(event.key) || !isNode(target) || !(target as Element).matches?.('button, a[href]')) return;
+      const rows = [...panel.querySelectorAll<HTMLElement>('button, a[href]')].filter(
+        row => !('disabled' in row && row.disabled === true) && row.checkVisibility(),
+      );
+      const index = rows.indexOf(target as HTMLElement);
+      if (index < 0) return;
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? rows.length - 1
+            : (index + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length;
+      event.preventDefault();
+      rows[next]?.focus();
+    });
     panel.addEventListener('toggle', event => {
       if (event.newState === 'closed' && active?.panel === panel && !panel.matches(':popover-open')) dismiss();
     });

@@ -71,8 +71,11 @@ player. The view only renders; state lives in:
 
 `content/player-app.ts` wires these together with keyboard shortcuts, theme, the replies auto-scroll speed and the
 phone remote. Wide windows show the post under the video and a side column with the Up next, Replies and History
-tabs (Up next reads the loaded clips after the active one with `deck.neighbor`); cinema mode gives the stage the full
-width. Narrow windows stack the post and the tabs below the video and open a panel under a resizable split. Wide,
+tabs (Up next reads the loaded clips after the active one with `deck.neighbor`; its rows and the history's share
+`media-list.ts`: rows keyed by clip, a menu built from the actions the platform declares, the hover preview). The
+**X feed** tab (`home-feed.ts`) draws the reader's home timeline read with `HomeTimeline` (`extractHomePosts` in the
+X adapter) and a post view with replies from the same reply source as the Replies tab. The header search
+(`search.ts`) starts a `search` discovery feed. Cinema mode gives the stage the full width. Narrow windows stack the post and the tabs below the video and open a panel under a resizable split. Wide,
 short mini-player windows keep the panel beside the video.
 
 ### Messages between contexts

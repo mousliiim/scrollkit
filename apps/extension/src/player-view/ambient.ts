@@ -25,7 +25,7 @@ function paintCover(context: CanvasRenderingContext2D, video: HTMLVideoElement):
   context.drawImage(video, (width - w) / 2, (height - h) / 2, w, h);
 }
 
-/** Follows the host: the light is on while it is shown with `data-cinema`. */
+/** Follows the host: the light is on while it is shown in cinema mode, or in the tab with `data-ambient-light`. */
 export function createAmbient(host: HTMLElement, track: HTMLElement, fill: HTMLCanvasElement): void {
   let active = false;
   let frame: { owner: Window; id: number } | null = null;
@@ -95,7 +95,14 @@ export function createAmbient(host: HTMLElement, track: HTMLElement, fill: HTMLC
     frame = null;
     setLit(false);
   };
-  const sync = () => setActive(host.hasAttribute('data-cinema') && !host.hidden);
-  new MutationObserver(sync).observe(host, { attributes: true, attributeFilter: ['data-cinema', 'hidden'] });
+  const sync = () =>
+    setActive(
+      !host.hidden &&
+        (host.hasAttribute('data-cinema') || (host.hasAttribute('data-ambient-light') && !host.hasAttribute('data-floating'))),
+    );
+  new MutationObserver(sync).observe(host, {
+    attributes: true,
+    attributeFilter: ['data-cinema', 'data-ambient-light', 'data-floating', 'hidden'],
+  });
   sync();
 }

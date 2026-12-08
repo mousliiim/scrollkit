@@ -22,7 +22,7 @@ ScrollKit fonctionne sur X avec Chrome 121 ou une version plus récente, ou avec
 
 ## Utilisation
 
-Faites défiler ou utilisez ↑/↓ pour changer de vidéo, appuyez sur `R` pour afficher les réponses ou sur `P` pour ouvrir le mini-lecteur. Le lecteur propose aussi la recherche, la découverte au hasard, les sous-titres, une vitesse de 0,25× à 2× et les boucles A–B. Appuyez sur `?` pour voir les raccourcis. [Guide d’utilisation](docs/USAGE.fr.md)
+Faites défiler ou utilisez ↑/↓ pour changer de vidéo, appuyez sur `R` pour afficher les réponses ou sur `P` pour ouvrir le mini-lecteur. Cherchez des vidéos sur n’importe quel sujet dans X (`/`), gardez votre fil d’accueil X à côté de la vidéo (`X`) et prévisualisez une vidéo en laissant la souris sur sa miniature. Le lecteur propose aussi la découverte au hasard, les sous-titres, la traduction, une vitesse de 0,25× à 2× et les boucles A–B. Appuyez sur `?` pour voir les raccourcis. [Guide d’utilisation](docs/USAGE.fr.md)
 
 <p align="center">
   <img src="assets/screenshots/desktop/player-replies.png" alt="Le lecteur ScrollKit sur ordinateur, avec une vidéo verticale et les réponses qui défilent à côté" width="100%">

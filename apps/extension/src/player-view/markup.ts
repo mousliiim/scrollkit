@@ -34,6 +34,8 @@ export const SHORTCUTS: readonly (readonly [task: string, keys: string])[] = [
   ['Mute / unmute', 'M'],
   ['Replies', 'R'],
   ['History', 'H'],
+  ['X feed', 'X'],
+  ['Search', '/'],
   ['Cinema mode', 'C'],
   ['Auto-scroll replies', 'A'],
   ['Mini player / return', 'P'],

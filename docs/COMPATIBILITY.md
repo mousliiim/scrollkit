@@ -7,7 +7,7 @@ must keep, and how each one is verified.
 
 | Data | Where it lives | Notes |
 | --- | --- | --- |
-| Player preferences (`quality`, `auto-next`, `captions`, `captions-translate`, `translate-to`, `pip-size`, `video-fit`, `split`, `theme`, `auto-replies`, `replies-speed`, `cinema`, fullscreen comment settings) | x.com `localStorage`, `scrollkit:*` | Survive reinstalling the extension (the site's storage outlives the extension id). |
+| Player preferences (`quality`, `auto-next`, `captions`, `captions-translate`, `translate-to`, `pip-size`, `video-fit`, `split`, `theme`, `auto-replies`, `replies-speed`, `cinema`, `ambient`, fullscreen comment settings) and recent searches (`searches`, at most 8) | x.com `localStorage`, `scrollkit:*` | Survive reinstalling the extension (the site's storage outlives the extension id). |
 | Watch history (`scrollkit:watched[:<account>]`) | x.com `localStorage` + `chrome.storage.local` (`history:watched*`) | 14 days, at most 1600 entries per account. |
 | Where accounts are based | `chrome.storage.local` (`scrollkit-account-about`) | "About this account" answers by handle: two weeks, a day for "none", at most 2000 accounts. |
 | Language | `chrome.storage.local` (`scrollkit-language`) | Chrome gives each unpacked folder its own extension id and storage: loading ScrollKit from another folder starts from the browser language. |
@@ -123,7 +123,7 @@ Playwright against the synthetic x.com and an in-process relay) or "manual" when
 | F22 | Replies panel, nested replies, load more, profile card | unit + e2e |
 | F23 | Replies auto-scroll (+ speed 0.5–2×, new) | e2e state (screenshot suite); scrolling behaviour manual |
 | F24 | Fullscreen on-screen comments (size, transparency, speed, pause) | unit conversation |
-| F25 | Fullscreen post caption + idle hiding | unit fullscreen-idle |
+| F25 | Post caption over the video in a presentation (fullscreen started from the phone), not in the reader's own fullscreen; idle hiding | unit fullscreen-idle + e2e watch-panels |
 | F26 | Like / repost / bookmark (GraphQL + native fallbacks, bookmark helper tab) | unit + e2e (like confirmed) |
 | F27 | Copy post link | manual |
 | F28 | Theme system/light/dark | e2e |
@@ -171,6 +171,8 @@ Playwright against the synthetic x.com and an in-process relay) or "manual" when
 | F71 | QR codes: popup (remote address), screen lobby (screen code) | unit (decode with jsqr) + screenshots |
 | F72 | Optional HTTPS for the local network (`--tls-cert`, `--tls-key`) | unit (tls) |
 | F73 | Side column with Up next / Replies / History tabs (ARIA tabs, arrow keys); Up next lists the loaded next videos of the feed with their source and the autoplay switch | e2e player + watch-layout (focus, replies scroll, transport widths) + screenshot suite |
+| F82 | Video rows of Up next and History: one row design (16:9 thumbnail, vertical and square videos whole on black, X's duration when sent with the post, post age or watch time, the reader's likes and bookmarks); loading, error and end-of-feed states; ↑/↓ between rows; the focus stays in the list when a row plays or leaves it; a new feed started inside the player keeps the panel on screen; a history video of an earlier feed starts related videos | unit protocol/adapter (duration) + e2e watch-lists + screenshot suite |
+| F83 | Row menu (`…`, right click, Menu key): like and bookmark on X with their current state, copy link, open the post or the author on X, remove from the history; ↑/↓/Home/End in every player menu, `Esc` returns to the button | e2e watch-lists |
 | F74 | Cinema mode (`C`), remembered in `scrollkit:cinema`; hidden in narrow windows, the mini player and fullscreen (`C` does nothing there); the settings menu repeats Autoplay while the column is hidden | e2e player |
 | F75 | Ambient light in cinema mode: the bars beside the picture take its blurred colors, inside the stage only; fades with cinema | e2e player (state) + screenshot suite; look manual |
 | F78 | Like, repost and bookmark replies from the player (same post actions as the video's post, state read from the conversation); reply opens X's composer | e2e player |
@@ -178,6 +180,12 @@ Playwright against the synthetic x.com and an in-process relay) or "manual" when
 | F79 | X's check marks: blue (people), gold (organizations), grey (governments), next to the post author, reply authors and in the profile card | e2e player + screenshot suite |
 | F81 | Captions menu: off, original language, or translated into the reader's translation language (any language Chrome's translator handles, chosen there; the browser's language by default), nearest cues first; the original text stays when translation fails | unit caption-translate + e2e player |
 | F80 | Translate a post's description or a reply written in another language than the player's, with the browser's on-device translator (shown only when the browser has one) | unit translate + e2e player |
+| F84 | Header search (`/`): X's video search for a topic as a new feed, recent searches (`scrollkit:searches`) as a combobox (↑/↓, `Esc`, `Shift`+`Delete`), collapsed into a button in narrow windows; the background search tab reads up to five pages then closes, later pages come from that buffer | e2e player + remote (search) |
+| F85 | X feed panel (`X`): the reader's home timeline (`HomeTimeline`), text, photos, videos (played in the player), quotes, reposts; like and bookmark; Translate; endless scrolling; a post view with the post and its replies (`TweetDetail`), opened by the reply count, closed by the arrow or `Esc` | unit home + e2e player |
+| F86 | Description panel: **Show more** opens the whole post beside the video (over the side column, over the stage in cinema, a bottom sheet in narrow windows) without resizing the stage; `Esc`, ✕ or **Show less** closes it | e2e player |
+| F87 | Hover preview of Up next and History thumbnails (mouse only, not with reduced motion) | e2e watch-lists |
+| F88 | Ambient light outside cinema mode (`scrollkit:ambient`, settings) | e2e player (state) |
+| F89 | Loading skeletons: stage, transport and post row while a feed or a search loads (the previous video's ambient light is hidden), placeholder rows in Up next, the X feed, the post view and the replies | e2e player |
 | F77 | Profile card for the post author and reply authors: banner, verified mark, bio, place, profile location, join date, connection source, following and followers | e2e player + screenshot suite |
 
 ## Manual verification still needed

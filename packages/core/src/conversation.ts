@@ -105,7 +105,8 @@ export interface Conversation {
   phoneMore(): Promise<void>;
   setClip(id: string | undefined): void;
   toggleAuto(): void;
-  reset(): void;
+  /** Forgets the conversation. `openReplies`: the replies open with the next video (the player opens). */
+  reset(openReplies?: boolean): void;
 }
 
 interface Thread {
@@ -459,13 +460,13 @@ export function createConversation({ replies, view, onPostStats, currentVideo, a
       if (automatic && !open && clipId) setOpen(true, false);
       syncScroll();
     },
-    reset() {
+    reset(openReplies = true) {
       setOpen(false, false);
       threads = new Map();
       clipId = currentId = undefined;
       phoneOffset = 0;
       clearOverlay();
-      openOnFirstClip = true;
+      openOnFirstClip = openReplies;
       view.replies.clearReplies();
     },
   };

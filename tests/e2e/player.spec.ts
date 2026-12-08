@@ -312,10 +312,8 @@ test('the history lists the videos of the session and plays one again', async ()
   expect(await items.count()).toBeGreaterThanOrEqual(2);
   await expect(items.first()).toHaveAttribute('aria-current', 'true');
   await expect(items.first().locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
-  const thumbnail = await items.first().locator('.history-thumb').boundingBox();
-  expect(thumbnail?.width).toBe(thumbnail?.height);
   for (const action of ['like', 'repost', 'bookmark']) {
-    await expect(items.nth(1).locator(`.history-action[data-kind="${action}"]`)).toBeVisible();
+    await expect(items.nth(1).locator(`.media-state[data-kind="${action}"]`)).toBeVisible();
   }
   await items.nth(1).click();
   await expect.poll(activeIndex).toBe(first);

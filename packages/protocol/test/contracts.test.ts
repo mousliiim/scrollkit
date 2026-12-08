@@ -74,6 +74,15 @@ test('clips keep only X media hosts, known labels and bounded text', () => {
   assert.deepEqual(acceptClips(new Array(400).fill({ key: 'k', postId: '1', variants: [] })), []);
 });
 
+test('clips keep a duration only when it is a plausible number of seconds', () => {
+  const variants = [{ url: 'https://video.twimg.com/a/720x1280/a.mp4', label: '720p' }];
+  const duration = (value: unknown) => acceptClips([{ key: 'k', postId: '1', variants, duration: value }])[0]?.duration;
+  assert.equal(duration(42.5), 42.5);
+  for (const value of [0, -3, Number.NaN, Number.POSITIVE_INFINITY, 864_000, '42', null, undefined]) {
+    assert.equal(duration(value), undefined);
+  }
+});
+
 test('relay responses are parsed into safe defaults', () => {
   assert.deepEqual(desktopPoll({ screenConnected: true, commands: ['next', 'rm -rf', { command: 'volume', volume: 5 }] }), {
     screenConnected: true,

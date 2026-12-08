@@ -206,15 +206,20 @@ for (const [width, height, layout] of [
   });
 }
 
-test('opening the history, starting a random feed then pressing H shows the history again at once', async () => {
+test('a random feed started from the history keeps it on screen, and H then toggles it at once', async () => {
   const page = await openPlayer(1280, 720);
   await page.keyboard.press('h');
   await expect(inPlayer(page, '#history')).toBeVisible();
   const requests = site.requests.length;
   await inPlayer(page, '.top [data-action="shuffle"]').click();
   await expect.poll(() => site.requests.length).toBeGreaterThan(requests);
-  // Replies open with the first video of the new feed.
-  await expect(inPlayer(page, '#thread')).toBeVisible();
+  // A new feed inside the open player keeps the panel the reader is on (replies open only with the player).
+  await expect(inPlayer(page, '.frame.is-active video')).toBeAttached();
+  await expect(inPlayer(page, '#history')).toBeVisible();
+  await expect(inPlayer(page, '#thread')).toBeHidden();
+  await page.keyboard.press('h');
+  await expect(inPlayer(page, '#history')).toBeHidden();
+  await expect(inPlayer(page, '#up-next')).toBeVisible();
   await page.keyboard.press('h');
   await expect(inPlayer(page, '#history')).toBeVisible();
   await expect(inPlayer(page, '.panel-tab[data-action="history"]')).toHaveAttribute('aria-selected', 'true');

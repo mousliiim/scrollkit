@@ -49,6 +49,13 @@
   --sk-action-text: #0f0f0f;
   --sk-selected: #272727;
   --sk-focus: #f1f1f1;
+  /* Accent: monochrome in the dark theme; X's blue in the light theme, for small details only (selected tab, switches,
+   * links in posts, focus, the played part of the video line). Never a large fill. */
+  --sk-accent: #f1f1f1;
+  --sk-accent-hover: #ffffff;
+  --sk-accent-text: #0f0f0f;
+  --sk-accent-soft: rgba(255, 255, 255, 0.08);
+  --sk-video-accent: #f1f1f1;
   --sk-scrim: rgba(0, 0, 0, 0.56);
   --sk-shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.03);
   --sk-shadow-raised: 0 4px 14px rgba(0, 0, 0, 0.28);
@@ -129,27 +136,33 @@
 :root[data-theme="light"],
 :host([data-theme="light"]) {
   color-scheme: light;
-  /* Flat tiers that read at a glance: grey page, white cards, controls one step darker, crisp borders. */
-  --sk-background: #eff0f2;
-  --sk-surface: #ffffff;
-  --sk-surface-elevated: #f7f7f8;
-  --sk-control: #f0f1f3;
-  --sk-control-hover: #e6e7ea;
-  --sk-control-active: #dbdde1;
-  --sk-border: #d9dbdf;
-  --sk-border-subtle: #e4e5e8;
-  --sk-border-strong: #bfc2c8;
-  --sk-text: #111214;
-  --sk-text-secondary: #474a50;
-  --sk-text-muted: #63666c;
-  --sk-action: #111214;
+  /* Clean white, like X and YouTube in light mode: white page, a cool light grey for cards and hover, crisp cool
+   * borders, near-black text, and X's blue for the small details (see --sk-accent). */
+  --sk-background: #ffffff;
+  --sk-surface: #f7f9f9;
+  --sk-surface-elevated: #ffffff;
+  --sk-control: #eff3f4;
+  --sk-control-hover: #e4eaed;
+  --sk-control-active: #d7dfe3;
+  --sk-border: #dde4e8;
+  --sk-border-subtle: #eff3f4;
+  --sk-border-strong: #c4ced4;
+  --sk-text: #0f1419;
+  --sk-text-secondary: #4a5965;
+  --sk-text-muted: #5b6a75;
+  --sk-action: #0f1419;
   --sk-action-hover: #000000;
   --sk-action-text: #ffffff;
-  --sk-selected: #e8e9ec;
-  --sk-focus: #111214;
-  --sk-scrim: rgba(17, 18, 20, 0.32);
-  --sk-shadow-popover: 0 12px 32px rgba(17, 18, 20, 0.12), 0 0 0 1px rgba(17, 18, 20, 0.04);
-  --sk-shadow-raised: 0 1px 2px rgba(17, 18, 20, 0.06);
+  --sk-selected: #e8f5fd;
+  --sk-focus: #1d9bf0;
+  --sk-accent: #1d9bf0;
+  --sk-accent-hover: #1a8cd8;
+  --sk-accent-text: #ffffff;
+  --sk-accent-soft: rgba(29, 155, 240, 0.1);
+  --sk-video-accent: #1d9bf0;
+  --sk-scrim: rgba(15, 20, 25, 0.32);
+  --sk-shadow-popover: 0 10px 30px rgba(15, 20, 25, 0.12), 0 0 0 1px rgba(15, 20, 25, 0.05);
+  --sk-shadow-raised: 0 1px 3px rgba(15, 20, 25, 0.08);
   --sk-success: #32643c;
   --sk-danger: #a12b2b;
   --sk-warning: #7a5a16;

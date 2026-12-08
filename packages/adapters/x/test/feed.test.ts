@@ -242,8 +242,8 @@ test('remote topic search starts on the first matching video and paginates withi
     ['2', '3'],
   );
   assert.deepEqual(calls, [
-    ['SearchTimeline', 'photo de rue filter:native_video', undefined],
-    ['SearchTimeline', 'photo de rue filter:native_video', 'more'],
+    ['SearchTimeline', 'photo de rue filter:native_video -filter:replies', undefined],
+    ['SearchTimeline', 'photo de rue filter:native_video -filter:replies', 'more'],
   ]);
 });
 

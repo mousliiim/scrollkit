@@ -15,6 +15,7 @@ import copyIcon from 'lucide-static/icons/copy.svg?raw';
 import framingIcon from 'lucide-static/icons/crop.svg?raw';
 import shuffleIcon from 'lucide-static/icons/dices.svg?raw';
 import downloadIcon from 'lucide-static/icons/download.svg?raw';
+import moreIcon from 'lucide-static/icons/ellipsis.svg?raw';
 import originIcon from 'lucide-static/icons/globe.svg?raw';
 import likeIcon from 'lucide-static/icons/heart.svg?raw';
 import historyIcon from 'lucide-static/icons/history.svg?raw';
@@ -39,14 +40,18 @@ import cinemaIcon from 'lucide-static/icons/rectangle-horizontal.svg?raw';
 import refreshIcon from 'lucide-static/icons/refresh-cw.svg?raw';
 import repostIcon from 'lucide-static/icons/repeat-2.svg?raw';
 import resetIcon from 'lucide-static/icons/rotate-ccw.svg?raw';
+import searchIcon from 'lucide-static/icons/search.svg?raw';
 import settingsIcon from 'lucide-static/icons/settings.svg?raw';
 import appearanceIcon from 'lucide-static/icons/settings-2.svg?raw';
 import accuracyIcon from 'lucide-static/icons/shield-alert.svg?raw';
 import nextIcon from 'lucide-static/icons/skip-forward.svg?raw';
 import phoneIcon from 'lucide-static/icons/smartphone.svg?raw';
 import sunIcon from 'lucide-static/icons/sun.svg?raw';
+import ambientIcon from 'lucide-static/icons/sun-dim.svg?raw';
+import trashIcon from 'lucide-static/icons/trash-2.svg?raw';
 import warningIcon from 'lucide-static/icons/triangle-alert.svg?raw';
 import turtleIcon from 'lucide-static/icons/turtle.svg?raw';
+import profileIcon from 'lucide-static/icons/user-round.svg?raw';
 import volumeIcon from 'lucide-static/icons/volume-2.svg?raw';
 import muteIcon from 'lucide-static/icons/volume-x.svg?raw';
 import closeIcon from 'lucide-static/icons/x.svg?raw';
@@ -77,8 +82,11 @@ const icons = {
   framing: framingIcon,
   check: checkIcon,
   auto: autoIcon,
+  ambient: ambientIcon,
+  search: searchIcon,
   shortcuts: shortcutsIcon,
   reset: resetIcon,
+  refresh: refreshIcon,
   up: upIcon,
   down: qualityIcon,
   like: likeIcon,
@@ -93,7 +101,6 @@ const icons = {
   'chevron-right': chevronRightIcon,
   copy: copyIcon,
   power: powerIcon,
-  refresh: refreshIcon,
   phone: phoneIcon,
   warning: warningIcon,
   back: backIcon,
@@ -108,6 +115,9 @@ const icons = {
   verified: verifiedIcon,
   translate: translateIcon,
   accuracy: accuracyIcon,
+  more: moreIcon,
+  trash: trashIcon,
+  profile: profileIcon,
 } as const;
 export type IconName = keyof typeof icons;
 

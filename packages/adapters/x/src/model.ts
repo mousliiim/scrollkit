@@ -164,6 +164,8 @@ export function extractVideos(root: unknown): Clip[] {
       const [first] = variants;
       if (!first) continue;
       const mediaId = at(item, 'id_str');
+      // Sent with the post for videos (not for GIFs): shown on thumbnails, never guessed.
+      const milliseconds = at(item, 'video_info', 'duration_millis');
       const key = typeof mediaId === 'string' && /^[\w-]{1,80}$/.test(mediaId) ? mediaId : first.url;
       found.set(key, {
         key,
@@ -181,6 +183,7 @@ export function extractVideos(root: unknown): Clip[] {
         text: body,
         lang: postLanguage(tweet),
         date: postDate(tweet),
+        duration: typeof milliseconds === 'number' && milliseconds > 0 ? milliseconds / 1000 : undefined,
         replyCount: stats.replyCount,
         stats,
       });

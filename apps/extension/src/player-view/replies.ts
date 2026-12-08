@@ -85,6 +85,10 @@ export function createRepliesView(
   const answerList = inThread('.reply-list');
   const answerScroll = inThread('.thread-scroll');
   const answerStatus = inThread('.thread-status');
+  /** Placeholder replies while a page loads: a full column first, two rows under loaded replies. */
+  const skeleton = inThread('.reply-skeleton');
+  const skeletonRow =
+    '<div class="reply-skeleton-row"><i class="avatar"></i><span><i class="line short"></i><i class="line"></i><i class="line mid"></i></span></div>';
   const more = inThread<HTMLButtonElement>('[data-action="more"]');
   const control = (name: string) => inThread(`[data-action="${name}"]`);
   const view = (): Window => {
@@ -468,6 +472,12 @@ export function createRepliesView(
     replyStatus(status, next = '', pending = false, hasNext = false) {
       label(answerStatus, status);
       answerStatus.hidden = !status;
+      // While replies load, placeholders stand in for them (the status stays for screen readers only).
+      const loading = status === 'Loading replies…';
+      answerStatus.classList.toggle('visually-hidden', loading);
+      const rows = loading ? (answerList.childElementCount ? 2 : 6) : 0;
+      if (skeleton.childElementCount !== rows) skeleton.innerHTML = skeletonRow.repeat(rows);
+      skeleton.hidden = !rows;
       more.hidden = !next;
       more.disabled = pending;
       label(more, next || '');

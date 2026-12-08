@@ -239,7 +239,7 @@ export function createFeed({
         const topic = active.discovery?.command === 'search' ? active.discovery.topic : '';
         if (name === 'SearchTimeline') {
           Object.assign(variables, {
-            rawQuery: `${topic} filter:native_video`,
+            rawQuery: `${topic} filter:native_video -filter:replies`,
             querySource: 'typed_query',
             product: 'Top',
             count: 20,

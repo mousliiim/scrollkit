@@ -20,15 +20,18 @@ import {
 } from '@scrollkit/core';
 import { language, translate } from '@scrollkit/i18n';
 import { attribute, localizeMarkup, refreshLanguage, text } from '@scrollkit/i18n/dom';
-import type { Clip, PostAction, PostStats } from '@scrollkit/protocol';
-import { brandMark, brandMarkOnLight, createOverlays, type IconName, icon } from '@scrollkit/ui';
+import type { Clip, PostAction } from '@scrollkit/protocol';
+import { brandMark, brandMarkBlue, createOverlays, type IconName, icon } from '@scrollkit/ui';
 import tokens from '@scrollkit/ui/tokens.css?inline';
 import { createAmbient } from './ambient';
 import type { CaptionDetails } from './caption-translate';
+import { createHomeFeed, type FeedPost, type FeedStatus } from './home-feed';
 import { choice, clock, countLabel, rateLabel, richText } from './markup';
+import { createMediaList, createMediaMenu, type MediaItem, type MediaListStatus, type MediaMenuOptions } from './media-list';
 import styles from './player.css?inline';
 import { type AboutLookup, createProfileCard, renderOrigin, verifiedMark } from './profile';
 import { createRepliesView, type RepliesView, type ReplyActions } from './replies';
+import { createSearch } from './search';
 import { createSpeedControls } from './speed-controls';
 import { playerMarkup, REPLIES_SPEEDS } from './template';
 import { languageName, type TextTranslator, TRANSLATION_LANGUAGES, translateToggle, translationTarget } from './translate';
@@ -60,6 +63,10 @@ export interface PlayerActions {
   fit(value: string): void;
   framing(): void;
   'auto-next'(): void;
+  /** Ambient light in the default view (cinema mode always has it). */
+  ambient(): void;
+  /** Finds videos about a topic (from the header search bar). */
+  search(topic: string): void;
   captions(): void;
   /** Captions menu: 'off', 'original' or 'translated' (into the reader's translation language). */
   'caption-mode'(value: string): void;
@@ -71,12 +78,31 @@ export interface PlayerActions {
   'up-next'(): void;
   /** Plays a video of the "Up next" list (its clip key). */
   'up-next-item'(value: string): void;
+  /** Row menus of "Up next" and "History" (the clip key): like, bookmark, copy the link, leave the history. */
+  'clip-like'(value: string): void;
+  'clip-bookmark'(value: string): void;
+  'clip-copy'(value: string): void;
+  'history-remove'(value: string): void;
   /** Collapses the panel area on narrow windows (the mini player keeps a bigger video). */
   'collapse-panel'(): void;
   split(value: number, commit: boolean): void;
   replies(): void;
   /** Opens or closes the history panel. */
   history(): void;
+  /** Shows the "X feed" panel: the posts of the reader's home timeline. */
+  'x-feed'(): void;
+  /** Plays the video of a post of the X feed (its post id). */
+  'feed-play'(value: string): void;
+  'feed-like'(value: string): void;
+  'feed-bookmark'(value: string): void;
+  /** Loads the X feed again from its newest posts. */
+  'feed-refresh'(): void;
+  /** The X feed was scrolled near its end: load the next page. */
+  'feed-more'(): void;
+  /** Opens a post of the X feed with its replies, in the panel. */
+  'feed-thread'(value: string): void;
+  'feed-thread-close'(): void;
+  'feed-thread-more'(): void;
   /** Plays a video of the history (its clip key). */
   'history-item'(value: string): void;
   more(): void;
@@ -95,11 +121,21 @@ export interface PlayerActions {
 /** Actions reachable from `data-action` buttons (they receive the button's `data-value`). */
 type ButtonAction = Exclude<keyof PlayerActions, 'setVolume' | 'seek' | 'scrub' | 'scroll' | 'split' | 'speedPreview'>;
 
+/** Panels of the side column. */
+export type PanelName = 'up-next' | 'replies' | 'history' | 'x-feed';
+export type { FeedPost, FeedStatus };
+
 export interface PlayerView extends DeckView, ConversationView, WindowView, KeyboardView {
   host: HTMLElement;
   shadow: ShadowRoot;
   track: HTMLElement;
   replies: RepliesView;
+  /** Ambient light in the default view (saved setting; cinema mode always has it). */
+  ambient(enabled: boolean): void;
+  /** The header search: shown when the platform can search; the topic of the feed on screen ('' otherwise). */
+  searchBar(available: boolean, topic: string): void;
+  /** Focuses the search field (`/`). */
+  focusSearch(): void;
   /** Languages of the active video's captions, for the captions menu (undefined until they are loaded). */
   captionDetails(details: CaptionDetails | undefined): void;
   empty(message: string, retry?: string, values?: Record<string, string | undefined>): void;
@@ -110,15 +146,26 @@ export interface PlayerView extends DeckView, ConversationView, WindowView, Keyb
   /** Auto-scroll speed of the replies panel (multiple of the default pace). */
   repliesSpeed(value: number): void;
   /** Videos watched in this session, most recent first. */
-  history(items: readonly HistoryItem[]): void;
+  history(items: readonly MediaItem[]): void;
   toggleHistory(active: boolean, focus?: boolean): void;
   /** Next videos of the current feed and where they come from. */
-  upNext(items: readonly UpNextItem[], origin: string, values?: Record<string, string | undefined>): void;
+  upNext(
+    items: readonly MediaItem[],
+    origin: string,
+    values?: Record<string, string | undefined>,
+    status?: MediaListStatus,
+  ): void;
   toggleUpNext(active: boolean, focus?: boolean): void;
   /** True when the panel area can collapse (narrow windows, mini player). */
   panelCollapsible(): boolean;
   /** The panel chosen in the side column; `null` when none was (wide: "Up next", narrow: collapsed). */
-  panel(): 'up-next' | 'replies' | 'history' | null;
+  panel(): PanelName | null;
+  /** Shows or hides the "X feed" panel. */
+  toggleFeed(active: boolean, focus?: boolean): void;
+  /** Posts of the X feed panel and its loading state. */
+  homeFeed(posts: readonly FeedPost[], status: FeedStatus, top?: boolean): void;
+  /** The post view of the X feed: the post then its replies, or null to go back to the feed. */
+  feedThread(posts: readonly FeedPost[] | null, status: FeedStatus, top?: boolean): void;
   /** The cinema button is on screen: the layout can take the full width (wide tab, not fullscreen). */
   cinemaAvailable(): boolean;
   cinema(active: boolean, available: boolean): void;
@@ -136,28 +183,11 @@ export interface PlayerServices {
   replyActions?: ReplyActions | undefined;
   /** The browser's on-device translator, for text in another language. */
   translator?: TextTranslator | undefined;
+  /** Which post actions the rows of "Up next" and "History" offer (gated on the platform's capabilities). */
+  clipActions?: { like: boolean; bookmark: boolean; share: boolean } | undefined;
 }
 
-export interface HistoryItem {
-  key: string;
-  /** Still reachable in the current feed (otherwise shown but not playable). */
-  available: boolean;
-  current: boolean;
-  name: string;
-  handle: string;
-  text: string;
-  poster: string;
-  at: number;
-  stats: PostStats | undefined;
-}
-
-export interface UpNextItem {
-  key: string;
-  name: string;
-  handle: string;
-  text: string;
-  poster: string;
-}
+export type { MediaItem, MediaListStatus };
 
 export interface RemoteIndicator {
   link: 'off' | 'online' | 'offline';
@@ -169,14 +199,20 @@ const POST_ACTION_LABELS: readonly (readonly [PostAction, string, string, string
   ['repost', 'Repost', 'Undo repost', 'Repost'],
   ['bookmark', 'Bookmark', 'Remove bookmark', 'Save'],
 ];
-const HISTORY_ACTION_LABELS = [
-  ['like', 'Liked'],
-  ['repost', 'Reposted'],
-  ['bookmark', 'Saved'],
-] as const;
-
 /** Button actions dismiss their menu first when they change a setting shown inside it. */
-const MENU_CLOSING_ACTIONS = new Set(['quality', 'theme', 'resize', 'fit', 'download', 'replies-speed', 'caption-mode']);
+const MENU_CLOSING_ACTIONS = new Set([
+  'quality',
+  'theme',
+  'resize',
+  'fit',
+  'download',
+  'replies-speed',
+  'caption-mode',
+  'clip-like',
+  'clip-bookmark',
+  'clip-copy',
+  'history-remove',
+]);
 
 /** Structural checks: nodes in the Picture-in-Picture window belong to another realm. */
 const isElement = (value: unknown): value is Element =>
@@ -188,16 +224,19 @@ function isButtonAction(actions: PlayerActions, name: string | undefined): name 
   return (
     typeof name === 'string' &&
     Object.hasOwn(actions, name) &&
-    !['setVolume', 'seek', 'scrub', 'scroll', 'split', 'speedPreview'].includes(name)
+    !['setVolume', 'seek', 'scrub', 'scroll', 'split', 'speedPreview', 'search'].includes(name)
   );
 }
 
-export function createPlayerView(actions: PlayerActions, { about, replyActions, translator }: PlayerServices = {}): PlayerView {
+export function createPlayerView(
+  actions: PlayerActions,
+  { about, replyActions, translator, clipActions }: PlayerServices = {},
+): PlayerView {
   const host = document.createElement('div');
   host.id = 'scrollkit-player';
   host.hidden = true;
   const shadow = host.attachShadow({ mode: 'open' });
-  shadow.innerHTML = `<style>${tokens}\n${styles}</style>${playerMarkup({ markDark: brandMark, markLight: brandMarkOnLight })}`;
+  shadow.innerHTML = `<style>${tokens}\n${styles}</style>${playerMarkup({ markDark: brandMark, markLight: brandMarkBlue })}`;
   host.lang = language();
   localizeMarkup(shadow);
 
@@ -219,12 +258,11 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
   const historyButton = control('history');
   const upNextButton = control('up-next');
   const upNextPanel = get('.up-next');
-  const upNextList = get('.up-next-list');
+
   const tabList = get('.tab-list');
   const collapseButton = control('collapse-panel');
   const controlsAll = (name: string) => shadow.querySelectorAll<HTMLButtonElement>(`button[data-action="${name}"]`);
   const historyPanel = get('.history');
-  const historyList = get('.history-list');
   const notice = get('.notice');
   const controls = get('.controls');
   const shell = get('.shell');
@@ -264,6 +302,11 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
   let commentExitTimer: ReturnType<typeof setTimeout> | undefined;
   let qualityMarkup: string | undefined;
   let fullscreenActive = false;
+  /**
+   * The post card over the video is for a presentation (fullscreen started from the phone, shown on a TV or another
+   * screen): in the reader's own fullscreen the post is one Escape away, so the picture stays clear.
+   */
+  const postCardShown = () => fullscreenActive && host.hasAttribute('data-presentation');
 
   const fullscreenIdle = createFullscreenIdle({
     onActivity() {
@@ -272,7 +315,7 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
       fullscreenPostCaption.classList.remove('is-idle');
       fullscreenPostCaption.removeAttribute('aria-hidden');
       fullscreenPostCaption.inert = false;
-      fullscreenPostCaption.hidden = !fullscreenActive || !fullscreenPostText.textContent;
+      fullscreenPostCaption.hidden = !postCardShown() || !fullscreenPostText.textContent;
     },
     onControlsIdle() {
       if (controls.contains(shadow.activeElement)) {
@@ -468,11 +511,14 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
   };
   // One panel at a time. `null`: nothing chosen, so wide windows show "Up next" and narrow ones collapse
   // the panel area under the post.
-  let panel: 'up-next' | 'replies' | 'history' | null = null;
+  let panel: PanelName | null = null;
+  const feedButton = control('x-feed');
+  const feedPanel = get('.x-feed');
   const tabs = [
     [upNextButton, upNextPanel, 'up-next'],
     [answersButton, thread, 'replies'],
     [historyButton, historyPanel, 'history'],
+    [feedButton, feedPanel, 'x-feed'],
   ] as const;
   /** `aria-selected` follows what is on screen: a collapsed panel area (narrow layouts) selects no tab. */
   const syncSelection = () => {
@@ -529,8 +575,47 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
   const captionLinks = (tabbable: boolean) => {
     for (const link of captionText.querySelectorAll<HTMLAnchorElement>('a')) link.tabIndex = tabbable ? 0 : -1;
   };
+  const postTextCard = get('.post-text');
+  /**
+   * "Show more" opens the whole description in a panel over the side column (YouTube's description panel): the
+   * video and its controls stay in view and never resize. The panel mirrors the caption (translated or not) and
+   * borrows its translation row while open.
+   */
+  const sheet = get('.description-sheet');
+  const sheetScroll = get('.description-scroll');
+  const sheetText = get('.description-text');
+  const sheetAuthor = get('.description-author');
+  const translateRow = get('.caption-translate');
+  const fillSheet = () => {
+    sheetText.replaceChildren(...[...captionText.childNodes].map(node => node.cloneNode(true)));
+    for (const link of sheetText.querySelectorAll<HTMLAnchorElement>('a')) link.tabIndex = 0;
+    const avatar = host.ownerDocument.createElement('span');
+    avatar.className = 'post-avatar description-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    for (const child of get('.post-avatar').childNodes) avatar.append(child.cloneNode(true));
+    sheetAuthor.replaceChildren(avatar, get('.post-identity').cloneNode(true));
+  };
+  const showSheet = (open: boolean) => {
+    if (sheet.hidden === !open) return;
+    sheet.hidden = !open;
+    if (open) {
+      sheetScroll.scrollTop = 0;
+      sheetScroll.append(translateRow);
+    } else postTextCard.append(translateRow);
+  };
+  new MutationObserver(() => {
+    if (captionExpanded) fillSheet();
+  }).observe(captionText, { childList: true, characterData: true, subtree: true });
+  const collapseCaption = (focus: boolean) => {
+    if (!captionExpanded) return;
+    captionExpanded = false;
+    measureCaption();
+    if (focus) captionMore.focus({ preventScroll: true });
+  };
   const measureCaption = () => {
     postCard.classList.toggle('expanded', captionExpanded);
+    showSheet(captionExpanded);
+    if (captionExpanded) fillSheet();
     captionMore.setAttribute('aria-expanded', String(captionExpanded));
     text(captionMore, captionExpanded ? 'Show less' : 'Show more');
     if (captionExpanded) {
@@ -559,18 +644,24 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
       syncSelection();
     });
   };
+  const openSheet = () => {
+    captionExpanded = true;
+    measureCaption();
+    sheetScroll.focus({ preventScroll: true });
+  };
   captionMore.addEventListener('click', event => {
     event.stopPropagation();
-    captionExpanded = !captionExpanded;
-    measureCaption();
+    if (captionExpanded) collapseCaption(false);
+    else openSheet();
   });
+  // The panel closes with its button, "Show less" or Escape (dismissLayer, from the shortcuts).
+  get('.description-close').addEventListener('click', () => collapseCaption(true));
   // The whole description card expands a clamped text (links and selections keep their own behavior).
   get('.post-text').addEventListener('click', event => {
     const target = event.target;
     if (captionExpanded || captionMore.hidden || (isElement(target) && target.closest('a, button'))) return;
     if (host.ownerDocument.getSelection()?.toString()) return;
-    captionExpanded = true;
-    measureCaption();
+    openSheet();
   });
 
   // Captions menu: off, the original language, or translated into the reader's translation language.
@@ -621,40 +712,82 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
   }
 
   let cinemaActive = false;
-  function upNextEntry(item: UpNextItem): HTMLLIElement {
-    const doc = host.ownerDocument;
-    const entry = doc.createElement('li');
-    const button = doc.createElement('button');
-    button.type = 'button';
-    button.className = 'up-next-item';
-    button.dataset.action = 'up-next-item';
-    button.dataset.value = item.key;
-    const thumb = doc.createElement('span');
-    thumb.className = 'up-next-thumb';
-    const letter = initial(item.name, item.handle);
-    if (item.poster) {
-      const image = doc.createElement('img');
-      image.alt = '';
-      image.loading = 'lazy';
-      image.decoding = 'async';
-      image.addEventListener('error', () => thumb.replaceChildren(letter), { once: true });
-      image.src = item.poster;
-      thumb.append(image);
-    } else thumb.textContent = letter;
-    const body = doc.createElement('span');
-    body.className = 'up-next-body';
-    const title = doc.createElement('strong');
-    const who = item.name || (item.handle ? `@${item.handle}` : '');
-    // X posts have no title: the post text leads, the author follows.
-    text(title, () => item.text || translate('Video by {name}', { name: who || translate('Post on X') }));
-    const author = doc.createElement('span');
-    author.className = 'up-next-author';
-    author.textContent = who;
-    body.append(title, author);
-    button.append(thumb, body);
-    entry.append(button);
-    return entry;
+  // "Up next" and "History" share one row design and one row menu.
+  const mediaMenu = createMediaMenu(get('#menu-media'), overlays);
+  const menuOptions = (history: boolean): MediaMenuOptions => ({
+    like: clipActions?.like ? 'clip-like' : undefined,
+    bookmark: clipActions?.bookmark ? 'clip-bookmark' : undefined,
+    copy: clipActions?.share ? 'clip-copy' : undefined,
+    remove: history ? 'history-remove' : undefined,
+  });
+  const upNextList = createMediaList(get<HTMLOListElement>('.up-next-list'), {
+    action: 'up-next-item',
+    menu: (item, anchor) => mediaMenu.open(item, anchor, menuOptions(false)),
+  });
+  const historyList = createMediaList(get<HTMLOListElement>('.history-list'), {
+    action: 'history-item',
+    menu: (item, anchor) => mediaMenu.open(item, anchor, menuOptions(true)),
+  });
+  // A preview ends when its list leaves the screen (another tab, the mini player, the player closed).
+  const stopPreviews = () => {
+    upNextList.stopPreview();
+    historyList.stopPreview();
+  };
+  const previewWatch = new MutationObserver(stopPreviews);
+  previewWatch.observe(host, { attributes: true, attributeFilter: ['hidden', 'data-floating'] });
+  for (const section of [get('.up-next'), get('.history')]) {
+    previewWatch.observe(section, { attributes: true, attributeFilter: ['hidden'] });
   }
+
+  const homeFeed = createHomeFeed(get<HTMLOListElement>('.feed-list'), get('.feed-status'), get('.feed-retry'), {
+    translator,
+    error: 'X couldn’t load your feed.',
+    end: () => 'You’re all caught up.',
+  });
+  // A post of the feed with its replies, over the feed (which keeps its scroll position underneath).
+  const feedSection = get('.x-feed');
+  const threadScroll = get('.feed-thread-scroll');
+  const threadFeed = createHomeFeed(
+    get<HTMLOListElement>('.feed-thread-list'),
+    get('.feed-thread-status'),
+    get('.feed-thread-retry'),
+    { translator, error: 'Couldn’t load replies from X.', end: posts => (posts.length > 1 ? undefined : 'No replies to show.') },
+  );
+  /** Where the feed was scrolled when a post opened over it (a hidden box may lose its scroll position). */
+  let feedScrollTop = 0;
+  let threadLoading = false;
+  let threadEnded = false;
+  threadScroll.addEventListener(
+    'scroll',
+    () => {
+      if (threadLoading || threadEnded) return;
+      if (threadScroll.scrollHeight - threadScroll.scrollTop - threadScroll.clientHeight < 600) {
+        threadLoading = true;
+        actions['feed-thread-more']();
+      }
+    },
+    { passive: true },
+  );
+  // Endless scrolling: the next page loads before the reader reaches the end.
+  let feedLoading = false;
+  let feedEnded = false;
+  const feedScroll = get('.x-feed .thread-scroll');
+  feedScroll.addEventListener(
+    'scroll',
+    () => {
+      if (feedLoading || feedEnded) return;
+      if (feedScroll.scrollHeight - feedScroll.scrollTop - feedScroll.clientHeight < 800) {
+        feedLoading = true;
+        actions['feed-more']();
+      }
+    },
+    { passive: true },
+  );
+  const searchForm = get<HTMLFormElement>('.search');
+  const searchBar = createSearch(searchForm, {
+    search: topic => actions.search(topic),
+    leave: () => get('.stage').focus({ preventScroll: true }),
+  });
 
   const view: PlayerView = {
     host,
@@ -664,11 +797,21 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
     stage: get('.stage'),
     float: control('float'),
     dismissMenu,
+    dismissLayer() {
+      if (!captionExpanded) return false;
+      const root = host.getRootNode() as Document | ShadowRoot;
+      const active = shadow.activeElement ?? root.activeElement;
+      const inside = sheet.contains(active) || postTextCard.contains(active);
+      collapseCaption(inside);
+      return true;
+    },
     placeMenu: () => {
       placeMenu();
       relayout();
     },
     empty(message, retry = '', values) {
+      // Without a retry the feed is still loading: the stage, its bar and the post row show their skeleton.
+      host.toggleAttribute('data-pending', !retry);
       text(get('.empty span'), message, values);
       control('retry').hidden = !retry;
       if (retry) text(control('retry'), retry);
@@ -717,6 +860,17 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
       speedControls.setTarget(rate);
     },
     actualSpeed: speedControls.setActual,
+    searchBar(available, topic) {
+      searchForm.hidden = !available;
+      searchBar.topic(topic);
+    },
+    focusSearch() {
+      if (!searchForm.hidden && searchForm.checkVisibility()) searchBar.focus();
+    },
+    ambient(enabled) {
+      host.toggleAttribute('data-ambient-light', enabled);
+      for (const element of controlsAll('ambient')) element.setAttribute('aria-pressed', String(enabled));
+    },
     autoNext(enabled) {
       for (const element of controlsAll('auto-next')) element.setAttribute('aria-pressed', String(enabled));
     },
@@ -774,6 +928,7 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
       get('.stage-nav').hidden = !video;
       controls.hidden = !video;
       get('.empty').hidden = Boolean(video);
+      if (video) host.removeAttribute('data-pending');
       answersButton.disabled = !video?.postId;
       control('download').disabled = !video;
       get('.engagement').hidden = !video?.postId;
@@ -816,7 +971,7 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
       formatDate(fullscreenPostTime, video?.date);
       fullscreenPostText.replaceChildren(richText(host.ownerDocument, video?.text ?? '', { links: false }));
       renderStats(fullscreenPostStats, video?.stats);
-      fullscreenPostCaption.hidden = !fullscreenActive || !video?.text;
+      fullscreenPostCaption.hidden = !postCardShown() || !video?.text;
       if (fullscreenActive && video?.text) fullscreenIdle.activity();
       showReplyCount(video?.replyCount);
       captionExpanded = false;
@@ -867,7 +1022,7 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
         fullscreenPostCaption.setAttribute('aria-hidden', 'true');
         fullscreenPostCaption.inert = true;
       }
-      fullscreenPostCaption.hidden = !active || !fullscreenPostText.textContent;
+      fullscreenPostCaption.hidden = !postCardShown() || !fullscreenPostText.textContent;
       setControl('fullscreen', active ? 'shrink' : 'fullscreen', active ? 'Exit fullscreen (F)' : 'Fullscreen (F)');
     },
     fullscreenComments(enabled) {
@@ -977,77 +1132,7 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
       }
     },
     history(items) {
-      const doc = host.ownerDocument;
-      historyList.replaceChildren(
-        ...items.map(item => {
-          const entry = doc.createElement('li');
-          const button = doc.createElement('button');
-          button.type = 'button';
-          button.className = 'history-item';
-          button.dataset.action = 'history-item';
-          button.dataset.value = item.key;
-          button.disabled = !item.available || item.current;
-          if (item.current) button.setAttribute('aria-current', 'true');
-          const thumb = doc.createElement('span');
-          thumb.className = 'history-thumb';
-          const letter = initial(item.name, item.handle);
-          if (item.poster) {
-            const image = doc.createElement('img');
-            image.alt = '';
-            image.loading = 'lazy';
-            image.addEventListener('error', () => thumb.replaceChildren(letter), { once: true });
-            image.src = item.poster;
-            thumb.append(image);
-          } else thumb.textContent = letter;
-          const body = doc.createElement('span');
-          body.className = 'history-body';
-          const who = doc.createElement('strong');
-          text(who, () => item.name || (item.handle ? `@${item.handle}` : translate('Post on X')));
-          const heading = doc.createElement('span');
-          heading.className = 'history-item-heading';
-          const time = doc.createElement('time');
-          time.className = 'history-time';
-          const date = new Date(item.at);
-          time.dateTime = date.toISOString();
-          text(time, () => new Intl.DateTimeFormat(language(), { timeStyle: 'short' }).format(date));
-          attribute(time, 'title', () =>
-            new Intl.DateTimeFormat(language(), { dateStyle: 'medium', timeStyle: 'short' }).format(date),
-          );
-          heading.append(who, time);
-          const what = doc.createElement('span');
-          what.className = 'history-text';
-          what.textContent = item.text;
-          body.append(heading, what);
-          const meta = doc.createElement('span');
-          meta.className = 'history-meta';
-          if (item.current) {
-            const badge = doc.createElement('span');
-            badge.className = 'history-badge';
-            text(badge, 'Now playing');
-            meta.append(badge);
-          } else if (!item.available) {
-            const badge = doc.createElement('span');
-            badge.className = 'history-badge muted';
-            text(badge, 'Not in this feed');
-            meta.append(badge);
-          }
-          for (const [kind, label] of HISTORY_ACTION_LABELS) {
-            if (item.stats?.[kind] !== true) continue;
-            const action = doc.createElement('span');
-            action.className = 'history-action';
-            action.dataset.kind = kind;
-            action.setAttribute('role', 'img');
-            attribute(action, 'aria-label', label);
-            attribute(action, 'title', label);
-            action.innerHTML = icon(kind);
-            meta.append(action);
-          }
-          if (meta.childElementCount) body.append(meta);
-          button.append(thumb, body);
-          entry.append(button);
-          return entry;
-        }),
-      );
+      historyList.render(items);
       const count = get('.history-count');
       count.hidden = !items.length;
       text(count, () => (items.length ? countLabel(items.length) : ''));
@@ -1060,6 +1145,37 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
       measureCaption();
       if (focus) historyButton.focus();
     },
+    toggleFeed(active, focus) {
+      if (active) panel = 'x-feed';
+      else if (panel === 'x-feed') panel = null;
+      syncPanels();
+      measureCaption();
+      if (focus) feedButton.focus();
+    },
+    feedThread(posts, status, top = false) {
+      const opening = posts !== null && !feedSection.hasAttribute('data-thread');
+      if (!posts) {
+        if (!feedSection.hasAttribute('data-thread')) return;
+        feedSection.removeAttribute('data-thread');
+        feedScroll.scrollTop = feedScrollTop;
+        threadFeed.render([], 'idle');
+        if (panel === 'x-feed') feedScroll.focus({ preventScroll: true });
+        return;
+      }
+      if (opening) feedScrollTop = feedScroll.scrollTop;
+      feedSection.setAttribute('data-thread', '');
+      threadFeed.render(posts, status);
+      if (top || opening) threadScroll.scrollTop = 0;
+      threadLoading = status === 'loading';
+      threadEnded = status === 'end' || status === 'error';
+      if (opening) get('.feed-thread-back').focus({ preventScroll: true });
+    },
+    homeFeed(posts, status, top = false) {
+      homeFeed.render(posts, status);
+      if (top) feedScroll.scrollTop = 0;
+      feedLoading = status === 'loading';
+      feedEnded = status === 'end' || status === 'error';
+    },
     toggleUpNext(active, focus) {
       if (active) panel = 'up-next';
       else if (panel === 'up-next') panel = null;
@@ -1070,24 +1186,24 @@ export function createPlayerView(actions: PlayerActions, { about, replyActions, 
     panelCollapsible: () => collapseButton.checkVisibility(),
     panel: () => panel,
     cinemaAvailable: () => control('cinema').checkVisibility(),
-    upNext(items, origin, values) {
+    upNext(items, origin, values, status = 'idle') {
       text(get('.up-next-origin'), origin, values);
-      const keys = items.map(item => item.key).join('\n');
-      if (upNextList.dataset.keys !== keys) {
-        upNextList.dataset.keys = keys;
-        // The list shifts by one at every video: rows already shown are kept, with their loaded thumbnail.
-        const rows = new Map<string, HTMLLIElement>();
-        for (const row of upNextList.querySelectorAll<HTMLLIElement>(':scope > li')) {
-          const key = row.firstElementChild?.getAttribute('data-value');
-          if (key) rows.set(key, row);
-        }
-        // Moving a row detaches it for a moment: a row that had the focus gets it back.
-        const focused = shadow.activeElement;
-        upNextList.replaceChildren(...items.map(item => rows.get(item.key) ?? upNextEntry(item)));
-        if (isFocusable(focused) && focused.isConnected && shadow.activeElement !== focused)
-          focused.focus({ preventScroll: true });
-      }
-      get('.up-next-empty').hidden = items.length > 0;
+      upNextList.render(items, status);
+      // Under the rows: why there are no more of them, and what to do about it.
+      const message = get('.up-next-empty');
+      const retry = get<HTMLButtonElement>('.up-next-retry');
+      const empty = !items.length;
+      message.hidden = status === 'loading' || (status === 'idle' && !empty);
+      retry.hidden = status !== 'error' && status !== 'end';
+      text(
+        message,
+        status === 'error'
+          ? 'X couldn’t load more videos.'
+          : status === 'end'
+            ? 'No more videos in this feed for now.'
+            : 'The next videos of this feed appear here.',
+      );
+      text(retry, status === 'error' ? 'Retry' : 'Find more');
     },
     cinema(active, available) {
       cinemaActive = active;

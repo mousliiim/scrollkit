@@ -23,6 +23,7 @@ const video = {
         {
           id_str: 'v1',
           video_info: {
+            duration_millis: 42_480,
             variants: [
               { content_type: 'video/mp4', url: 'https://video.twimg.com/1/640x360/clip.mp4', bitrate: 100 },
               { content_type: 'video/mp4', url: 'https://video.twimg.com/1/1280x720/clip.mp4', bitrate: 200 },
@@ -43,6 +44,12 @@ test('normalizes playable media, avoids duplicate or untrusted media and retains
   assert.equal(clip.stats.likeCount, 5);
   assert.equal(clip.date, 'Wed Nov 27 10:24:00 +0000 2026');
   assert.equal(acceptClips([clip])[0].date, clip.date);
+  // The length X sends with the post, in seconds; GIFs and older payloads have none.
+  assert.equal(clip.duration, 42.48);
+  assert.equal(acceptClips([clip])[0].duration, 42.48);
+  const gif = structuredClone(video);
+  delete (gif.legacy.extended_entities.media[0].video_info as { duration_millis?: number }).duration_millis;
+  assert.equal(extractVideos(gif)[0].duration, undefined);
   assert.deepEqual(
     clip.variants.map(value => value.label),
     ['720p', '360p'],

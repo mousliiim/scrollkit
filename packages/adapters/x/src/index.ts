@@ -4,6 +4,7 @@ export * from './captions';
 export * from './client';
 export * from './delivery';
 export * from './feed';
+export * from './home';
 export * from './model';
 export * from './operations';
 export * from './platform';

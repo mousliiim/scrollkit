@@ -23,8 +23,12 @@ export interface Tweet {
   reposts?: number;
   bookmarks?: number;
   clip: number;
+  /** Length X reports for the video, in milliseconds (`video_info.duration_millis`); none when absent, like GIFs. */
+  duration?: number;
   /** Language of the subtitles X serves for the video (HLS master with a WebVTT rendition); none when absent. */
   subtitles?: string;
+  /** Language X detected for the text ('en' by default). */
+  lang?: string;
 }
 
 export interface Reply {
@@ -169,6 +173,7 @@ export function tweetJSON(tweet: Tweet, accounts: Record<string, Account> = ACCO
       id_str: tweet.id,
       created_at: 'Wed Nov 27 10:24:00 +0000 2026',
       full_text: `${tweet.text} https://t.co/abc`,
+      lang: tweet.lang ?? 'en',
       favorited: false,
       retweeted: false,
       bookmarked: false,
@@ -183,6 +188,7 @@ export function tweetJSON(tweet: Tweet, accounts: Record<string, Account> = ACCO
             id_str: `m${tweet.id}`,
             media_url_https: `https://pbs.twimg.com/ext_tw_video_thumb/${tweet.id}/pu/img/poster.jpg`,
             video_info: {
+              ...(tweet.duration !== undefined && { duration_millis: tweet.duration }),
               variants: [
                 { content_type: 'video/mp4', url: videoURL(tweet.id, '720x1280'), bitrate: 2176000 },
                 { content_type: 'video/mp4', url: videoURL(tweet.id, '320x568'), bitrate: 632000 },

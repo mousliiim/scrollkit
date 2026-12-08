@@ -22,6 +22,8 @@ export type SettingName =
   | 'fullscreen-comment-transparency'
   | 'fullscreen-comment-speed'
   | 'cinema'
+  | 'ambient'
+  | 'searches'
   | `watched${string}`;
 
 /** The subset of the Web Storage API the settings need (injectable for tests). */

@@ -44,8 +44,10 @@ export function createOverlays(root: ShadowRoot | Document, trigger: (name: stri
     if (!entry) return;
     computePosition(entry.anchor, entry.panel, {
       strategy: 'fixed',
-      placement: entry.name === 'speed' ? 'top-end' : entry.name === 'profile' ? 'bottom-start' : 'bottom-end',
-      middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 })],
+      // The video's context menu opens at the pointer, like a native one.
+      placement:
+        entry.name === 'speed' ? 'top-end' : entry.name === 'profile' || entry.name === 'video' ? 'bottom-start' : 'bottom-end',
+      middleware: [offset(entry.name === 'video' ? 2 : 8), flip({ padding: 8 }), shift({ padding: 8 })],
     })
       .then(({ x, y }) => {
         if (entry !== active) return;

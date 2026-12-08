@@ -34,6 +34,7 @@ import { createRepliesView, type RepliesView, type ReplyActions } from './replie
 import { createSearch } from './search';
 import { createSpeedControls } from './speed-controls';
 import { playerMarkup, REPLIES_SPEEDS } from './template';
+import { createPlayerTools, type PlayerTools } from './tools';
 import { languageName, type TextTranslator, TRANSLATION_LANGUAGES, translateToggle, translationTarget } from './translate';
 
 /** User intents raised by the view. */
@@ -130,6 +131,8 @@ export interface PlayerView extends DeckView, ConversationView, WindowView, Keyb
   shadow: ShadowRoot;
   track: HTMLElement;
   replies: RepliesView;
+  /** Smart Zoom, drawing and capture over the video. */
+  tools: PlayerTools;
   /** Ambient light in the default view (saved setting; cinema mode always has it). */
   ambient(enabled: boolean): void;
   /** The header search: shown when the platform can search; the topic of the feed on screen ('' otherwise). */
@@ -356,6 +359,7 @@ export function createPlayerView(
   const profileCard = createProfileCard(host, overlays, about);
   const replies = createRepliesView(host, overlays, profileCard, actions.more, { about, actions: replyActions, translator });
   createAmbient(host, track, get<HTMLCanvasElement>('.ambient-fill'));
+  const tools = createPlayerTools({ host, shadow, stage: get('.stage'), overlays, notify: message => view.message(message) });
   /** Author of the post on screen, completed by its conversation when the replies load. */
   const authors = new Map<string, AccountIdentity>();
   let postAccount: AccountIdentity | undefined;
@@ -431,7 +435,13 @@ export function createPlayerView(
       if (opened()?.name === name) dismissMenu(true);
       else {
         const anchor =
-          name === 'appearance' || name === 'speed' || name === 'replies-speed' || name === 'remote' || name === 'captions'
+          name === 'appearance' ||
+          name === 'speed' ||
+          name === 'replies-speed' ||
+          name === 'remote' ||
+          name === 'captions' ||
+          name === 'tools' ||
+          name === 'draw-style'
             ? trigger
             : (menuTrigger('appearance') ?? trigger);
         showMenu(name, anchor);
@@ -741,6 +751,7 @@ export function createPlayerView(
 
   const homeFeed = createHomeFeed(get<HTMLOListElement>('.feed-list'), get('.feed-status'), get('.feed-retry'), {
     translator,
+    profile: profileCard,
     error: 'X couldn’t load your feed.',
     end: () => 'You’re all caught up.',
   });
@@ -751,7 +762,12 @@ export function createPlayerView(
     get<HTMLOListElement>('.feed-thread-list'),
     get('.feed-thread-status'),
     get('.feed-thread-retry'),
-    { translator, error: 'Couldn’t load replies from X.', end: posts => (posts.length > 1 ? undefined : 'No replies to show.') },
+    {
+      translator,
+      profile: profileCard,
+      error: 'Couldn’t load replies from X.',
+      end: posts => (posts.length > 1 ? undefined : 'No replies to show.'),
+    },
   );
   /** Where the feed was scrolled when a post opened over it (a hidden box may lose its scroll position). */
   let feedScrollTop = 0;
@@ -794,11 +810,13 @@ export function createPlayerView(
     shadow,
     track,
     replies,
+    tools,
     stage: get('.stage'),
     float: control('float'),
     dismissMenu,
     dismissLayer() {
-      if (!captionExpanded) return false;
+      // The description sheet first, then the tools (capture, drawing, zoom).
+      if (!captionExpanded) return tools.dismiss();
       const root = host.getRootNode() as Document | ShadowRoot;
       const active = shadow.activeElement ?? root.activeElement;
       const inside = sheet.contains(active) || postTextCard.contains(active);
@@ -912,6 +930,7 @@ export function createPlayerView(
       setPressed('resize', size);
       setPressed('fit', fit);
       host.dataset.fit = fit;
+      tools.layout();
       const framing = control('framing');
       const fill = fit === 'fill';
       framing.setAttribute('aria-pressed', String(fill));
@@ -924,6 +943,7 @@ export function createPlayerView(
       }
     },
     post(video?: Clip) {
+      tools.clip(video);
       get('.post-bar').hidden = !video;
       get('.stage-nav').hidden = !video;
       controls.hidden = !video;
@@ -979,6 +999,7 @@ export function createPlayerView(
       syncLinks(video?.postId);
     },
     playback(video, muted = video.muted) {
+      tools.video(video);
       const duration = Number.isFinite(video.duration) ? video.duration : 0;
       const silent = muted || video.volume === 0;
       seek.max = String(duration);
@@ -1001,6 +1022,7 @@ export function createPlayerView(
       replies.resetWindow();
       host.toggleAttribute('data-floating', active);
       relayout();
+      tools.moved();
       shell.setAttribute('aria-modal', String(!active));
       control('float').hidden = !supported;
       control('fullscreen').hidden = active;

@@ -29,6 +29,13 @@ export interface HomePost {
   avatar: string;
   verified: boolean;
   verifiedType: 'business' | 'government' | undefined;
+  /** The author's profile as the timeline sends it (bio, counts, banner…), for the profile card. */
+  bio: string;
+  followers: number | undefined;
+  following: number | undefined;
+  joined: string | undefined;
+  location: string | undefined;
+  banner: string | undefined;
   text: string;
   lang: string | undefined;
   date: string;
@@ -92,6 +99,12 @@ function postOf(outer: UnknownRecord): HomePost | undefined {
     avatar: author.avatar,
     verified: author.verified,
     verifiedType: author.verifiedType,
+    bio: author.bio,
+    followers: author.followers,
+    following: author.following,
+    joined: author.joined || undefined,
+    location: author.location || undefined,
+    banner: author.banner || undefined,
     text: bodyOf(tweet),
     lang: postLanguage(tweet),
     date: postDate(tweet),

@@ -353,11 +353,18 @@ export interface XSite {
   requests: { name: string; method: string; body?: unknown; url: URL }[];
 }
 
+/**
+ * Media bytes as video.twimg.com serves them: byte ranges, and CORS for x.com only (`vary: origin`), which lets a
+ * CORS-enabled video element read a frame (the capture tool) while the player's own videos stay plain loads.
+ */
 function respondMedia(route: Route, body: Buffer): Promise<void> {
+  const origin = route.request().headers().origin;
+  const cors: Record<string, string> =
+    origin === 'https://x.com' ? { 'access-control-allow-origin': origin, vary: 'origin' } : { vary: 'origin' };
   const range = route.request().headers().range;
   const match = range?.match(/^bytes=(\d+)-(\d*)$/);
   if (!match) {
-    return route.fulfill({ status: 200, body, headers: { 'content-type': 'video/mp4', 'accept-ranges': 'bytes' } });
+    return route.fulfill({ status: 200, body, headers: { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', ...cors } });
   }
   const start = Number(match[1]);
   const end = match[2] ? Math.min(Number(match[2]), body.length - 1) : body.length - 1;
@@ -368,6 +375,7 @@ function respondMedia(route: Route, body: Buffer): Promise<void> {
       'content-type': 'video/mp4',
       'accept-ranges': 'bytes',
       'content-range': `bytes ${start}-${end}/${body.length}`,
+      ...cors,
     },
   });
 }

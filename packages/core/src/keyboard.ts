@@ -55,6 +55,8 @@ export function handlePlayerKeys(
     return;
   }
   if (event.key !== 'Escape' && target?.closest('.flyout')) return;
+  // A region that handles its own keys (the capture workshop: arrows move the selection, Enter copies).
+  if (event.key !== 'Escape' && target?.closest('[data-own-keys]')) return;
   if (SCROLL_KEYS.has(event.key) && target?.closest('.thread-scroll, .split')) return;
   // Arrows, Home and End move between tabs (ARIA tabs pattern) instead of seeking or changing video.
   if (TAB_KEYS.has(event.key) && target?.closest('[role="tablist"]')) return;

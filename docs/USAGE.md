@@ -40,6 +40,19 @@
   your computer. The first time for a language, Chrome downloads it (the progress shows on the button).
 - **Subtitles**: the CC button opens a menu: off, the original language, or **Translated into** a language you pick
   (your browser's language by default). That language is also used by the **Translate** buttons.
+- **Smart Zoom**: double right-click the video to zoom (2.5×) on the point under the pointer; the video keeps
+  playing. While zoomed, the wheel zooms in and out around the pointer (up to 8×), a drag moves the picture, and
+  another double right-click, `Esc` or the ⟲ button of the level shown at the top right zooms back out. `+` and `-`
+  zoom from the keyboard; the zoom resets on the next video. A single right-click opens a short menu (zoom here,
+  capture, draw); right-click again for the browser's own menu.
+- **Capture**: `S`, or the tools button in the controls, freezes the frame on screen. Drag over it to keep an area
+  (the handles resize it, the arrow keys move it), or pick **Whole image** or, when zoomed, **Zoomed area**.
+  **Copy** (`Enter`) puts a PNG in the clipboard and **Download** saves it, at the video's full resolution, with or
+  without your drawings. If a video doesn't let ScrollKit read its image, nothing is copied and the workshop says so.
+- **Draw**: `D` opens the drawing bar over the video: pen, highlighter, arrow, rectangle, ellipse and eraser
+  (`1`–`6`), a color and a thickness, undo (`Ctrl`+`Z`), redo (`Ctrl`+`Shift`+`Z`) and clear. `Shift` draws straight
+  arrows, squares and circles. Drawings stick to the picture when it is zoomed or resized and stay with each video
+  for the session; `Esc` or `D` stops drawing.
 - **Mini player**: press `P` or the mini player button in the controls. Its size can be changed from the settings (`Z`).
 - **Settings**: the gear opens quality, download, mini player size, theme, language and shortcuts.
 

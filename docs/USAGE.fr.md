@@ -43,6 +43,20 @@
   le bouton).
 - **Sous-titres** : le bouton CC ouvre un menu : désactivés, langue d’origine, ou **Traduits en** une langue de votre
   choix (celle du navigateur par défaut). Cette langue sert aussi aux boutons **Traduire**.
+- **Zoom intelligent** : un double clic droit sur la vidéo zoome (2,5×) sur le point visé ; la lecture continue.
+  Pendant le zoom, la molette zoome et dézoome autour du pointeur (jusqu’à 8×), un glisser déplace l’image, et un
+  nouveau double clic droit, `Échap` ou le bouton ⟲ du niveau affiché en haut à droite revient à l’image entière.
+  `+` et `-` zooment au clavier ; le zoom revient à 1× à la vidéo suivante. Un simple clic droit ouvre un court menu
+  (zoomer ici, capturer, dessiner) ; un second clic droit ouvre le menu du navigateur.
+- **Capture** : `S`, ou le bouton des outils dans les commandes, fige l’image affichée. Faites glisser dessus pour
+  garder une zone (les poignées la redimensionnent, les flèches la déplacent), ou choisissez **Toute l’image** ou,
+  pendant un zoom, **Zone zoomée**. **Copier** (`Entrée`) met un PNG dans le presse-papiers et **Télécharger**
+  l’enregistre, à la pleine résolution de la vidéo, avec ou sans vos dessins. Si une vidéo ne laisse pas ScrollKit
+  lire son image, rien n’est copié et l’atelier l’indique.
+- **Dessin** : `D` ouvre la barre de dessin sur la vidéo : stylo, surligneur, flèche, rectangle, ellipse et gomme
+  (`1`–`6`), une couleur et une épaisseur, annuler (`Ctrl`+`Z`), rétablir (`Ctrl`+`Maj`+`Z`) et tout effacer. `Maj`
+  trace des flèches droites, des carrés et des cercles. Les dessins restent sur l’image quand elle est zoomée ou
+  redimensionnée et restent attachés à chaque vidéo pendant la session ; `Échap` ou `D` arrête le dessin.
 - **Mini-lecteur** : `P` ou le bouton mini-lecteur dans les commandes. Sa taille se règle dans les paramètres (`Z`).
 - **Réglages** : la roue dentée ouvre qualité, téléchargement, taille du mini-lecteur, thème, langue et raccourcis.
 

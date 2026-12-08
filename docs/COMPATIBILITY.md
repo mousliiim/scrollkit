@@ -66,6 +66,19 @@ verified manually (see below); the scripts are parsed by PowerShell in the check
 - **D18** Desktop key with trust on first use and an approval code printed by the relay for further browsers.
 - **D19** Optional HTTPS on port 4782 with the person's certificate; plain HTTP stays on loopback in that mode.
 - **D20** Remux, transcoding, HLS/DASH proxying and mDNS are documented extension points, not shipped.
+- **D21** Player tools (`player-view/tools/`, pure geometry and annotations in `packages/core/src/tools`): a CSS
+  transform on the active video and the drawing layer, never a resize or a re-encode. The view is a scale and a focus
+  point of the picture, so it survives resizes, framing changes and the mini player. A picture larger than the stage
+  always covers it; a smaller one may overhang a side by up to half its size, less as it nears the stage's size.
+  Quick zoom 2.5×, at most 8×.
+- **D22** Double right-click is detected on `pointerdown` (320 ms, 12 px); a single right-click opens ScrollKit's own
+  video menu after that delay, and a right-click while it is open lets the browser's menu through.
+- **D23** Captures never read the playing video (X's media is cross-origin, the canvas would be tainted): the frozen
+  instant is decoded again by a separate CORS-enabled video (`video.twimg.com` answers x.com), best rendition first.
+  An unreadable frame is reported, never exported. Drawings are kept per video for the session (30 videos), in
+  picture coordinates.
+- **D24** `Esc` closes, in order: the capture, the stroke being drawn, the drawing mode, then the zoom, before going
+  back to X. Captions are native text tracks and scale with the zoom.
 
 ## Bugs fixed
 
@@ -186,6 +199,10 @@ Playwright against the synthetic x.com and an in-process relay) or "manual" when
 | F87 | Hover preview of Up next and History thumbnails (mouse only, not with reduced motion) | e2e watch-lists |
 | F88 | Ambient light outside cinema mode (`scrollkit:ambient`, settings) | e2e player (state) |
 | F89 | Loading skeletons: stage, transport and post row while a feed or a search loads (the previous video's ambient light is hidden), placeholder rows in Up next, the X feed, the post view and the replies | e2e player |
+| F90 | Smart Zoom: double right-click zooms 2.5× around the pointer while the video plays; wheel (up to 8×) and drag while zoomed; reset by double right-click, `Esc`, ⟲ or the next video; `+` / `-`; level, map and buttons over the picture; the controls are never transformed | e2e player-tools + unit core tools |
+| F91 | Video context menu on a single right-click (zoom here, reset, capture, draw); a second right-click shows the browser's menu | e2e player-tools |
+| F92 | Capture workshop (`S`): frozen frame, whole image, zoomed area or a selection (handles, arrow keys), with or without drawings; copy (`Enter`) or download a PNG at the source resolution; failures are reported | e2e player-tools |
+| F93 | Drawing (`D`): pen, highlighter, arrow, rectangle, ellipse, eraser (`1`–`6`), six colors, three thicknesses, undo/redo (`Ctrl`+`Z`, `Ctrl`+`Shift`+`Z`), clear; drawings follow the zoom and resizes and stay per video for the session | e2e player-tools + unit core tools |
 | F77 | Profile card for the post author and reply authors: banner, verified mark, bio, place, profile location, join date, connection source, following and followers | e2e player + screenshot suite |
 
 ## Manual verification still needed
@@ -200,5 +217,8 @@ No X account, physical device or administrator rights are available to the autom
 - Safari on iOS and Android browsers for the remote; smart TV and console browsers for the screen — see the matrix and
   the physical checklist in [RECEIVERS.md](RECEIVERS.md).
 - HTTPS mode with a certificate trusted by real devices (F72), and the LAN self-check on port 4782 on Windows/WSL.
+- Player tools on the real X: the capture's CORS decode of each rendition, clipboard writes from the Document
+  Picture-in-Picture window, a touchpad pinch (ctrl+wheel) and two-finger touch zoom on touch screens, and the
+  browser's own handling of `Esc` in fullscreen (it leaves fullscreen before ScrollKit sees the key).
 - Double-clicking the launchers on a real desktop (Windows SmartScreen, macOS Gatekeeper prompts) and the first relay
   start they perform.

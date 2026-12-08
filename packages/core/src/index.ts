@@ -7,5 +7,6 @@ export * from './media';
 export type { DocumentPictureInPicture } from './picture-in-picture';
 export * from './rate';
 export * from './screen-clock';
+export * from './tools';
 export * from './variants';
 export * from './window';

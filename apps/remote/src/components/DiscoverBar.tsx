@@ -1,5 +1,5 @@
 import { MAX_TOPIC_LENGTH } from '@scrollkit/protocol';
-import { useLanguage } from '@scrollkit/ui/react';
+import { LucideIcon, useLanguage } from '@scrollkit/ui/react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { send } from '../commands';
 import { useFeedback } from '../feedback';
@@ -59,9 +59,7 @@ export function DiscoverBar() {
       </h2>
       <div className="discover-row">
         <form id="search" className="search-pill" onSubmit={search}>
-          <svg className="search-lead" aria-hidden="true">
-            <use href="#search-icon" />
-          </svg>
+          <LucideIcon name="search" />
           <label className="visually-hidden" htmlFor="topic">
             {t('Chercher des vidéos sur un thème')}
           </label>
@@ -87,9 +85,7 @@ export function DiscoverBar() {
             hidden={!topic.trim()}
             disabled={!available || discoverySending}
           >
-            <svg aria-hidden="true">
-              <use href="#arrow-right" />
-            </svg>
+            <LucideIcon name="arrow-right" />
           </button>
         </form>
         <button
@@ -100,9 +96,7 @@ export function DiscoverBar() {
           disabled={!available || discoverySending}
           onClick={() => void send('shuffle')}
         >
-          <svg aria-hidden="true">
-            <use href="#shuffle-icon" />
-          </svg>
+          <LucideIcon name="shuffle" />
         </button>
       </div>
       <p id="discover-status" className="feedback" role="status" data-phase={phase} hidden={!message}>

@@ -1,5 +1,6 @@
 import { POST_ACTIONS, type PostAction } from '@scrollkit/protocol';
-import { useLanguage } from '@scrollkit/ui/react';
+import type { IconName } from '@scrollkit/ui';
+import { LucideIcon, useLanguage } from '@scrollkit/ui/react';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { call, receivedId } from '../api';
 import { refreshNow, refreshSoon } from '../commands';
@@ -11,7 +12,7 @@ const LABELS: Record<PostAction, [string, string]> = {
   bookmark: ['Enregistrer', 'Enregistré'],
   repost: ['Reposter', 'Reposté'],
 };
-const ICONS: Record<PostAction, string> = { like: '#heart', bookmark: '#bookmark', repost: '#repost' };
+const ICONS: Record<PostAction, IconName> = { like: 'like', bookmark: 'bookmark', repost: 'repost' };
 const ERRORS: Record<string, string> = {
   changed: 'La vidéo a changé. Réessaie sur le post affiché.',
   busy: 'Cette action est déjà en cours.',
@@ -21,8 +22,20 @@ const ERRORS: Record<string, string> = {
 /** A request without a result after this long is reported as unconfirmed. */
 const RESULT_TIMEOUT_MS = 32000;
 
-/** Like, repost and bookmark of the post shown on the desktop, with their public counts. */
-export function PostActions({ counts, children }: { counts: Partial<Record<PostAction, string>>; children?: ReactNode }) {
+/**
+ * Like, repost and bookmark of the post shown on the desktop, with their public counts. A state is shown as done
+ * only once the player confirms it on X.
+ */
+export function PostActions({
+  counts,
+  children,
+  feedback = true,
+}: {
+  counts: Partial<Record<PostAction, string>>;
+  children?: ReactNode;
+  /** Shows the error line (one per page: the post sheet leaves it to the main view). */
+  feedback?: boolean;
+}) {
   const { t } = useLanguage();
   const { playable, state } = useRemote();
   const { posts, postFeedback, set } = useFeedback();
@@ -85,10 +98,7 @@ export function PostActions({ counts, children }: { counts: Partial<Record<PostA
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: a row of actions inside the now-playing card, not a form group.
-    <div className="post-actions" role="group" aria-labelledby="post-title">
-      <h2 id="post-title" className="visually-hidden">
-        {t('Publication')}
-      </h2>
+    <div className="post-actions" role="group" aria-label={t('Publication')}>
       <div className="post-buttons">
         {(['like', 'repost', 'bookmark'] as const)
           .filter(kind => POST_ACTIONS.includes(kind) && (!capabilities || capabilities.includes(kind)))
@@ -108,18 +118,18 @@ export function PostActions({ counts, children }: { counts: Partial<Record<PostA
                 disabled={!playable || !post?.id || busy}
                 onClick={() => void toggle(kind)}
               >
-                <svg aria-hidden="true">
-                  <use href={ICONS[kind]} />
-                </svg>
+                <LucideIcon name={ICONS[kind]} />
                 <span>{counts[kind] || label}</span>
               </button>
             );
           })}
         {children}
       </div>
-      <p id="post-feedback" className="feedback" role="status">
-        {t(postFeedback)}
-      </p>
+      {feedback ? (
+        <p id="post-feedback" className="feedback" role="status" hidden={!postFeedback}>
+          {t(postFeedback)}
+        </p>
+      ) : null}
     </div>
   );
 }

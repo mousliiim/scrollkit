@@ -41,6 +41,7 @@ import {
   type PostError,
   type PostResult,
   REMOTE_HISTORY_LIMIT,
+  REMOTE_UP_NEXT_LIMIT,
   type RemoteCommand,
   remoteTopic,
   type Seed,
@@ -140,12 +141,13 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     };
   }
 
-  function renderUpNext(): void {
-    const items: MediaItem[] = [];
+  /** "Up next": the loaded clips after the active one, why there are no more, and where they come from. */
+  function upNextState() {
+    const clips: Clip[] = [];
     for (let offset = 1; offset <= UP_NEXT_LIMIT; offset++) {
       const clip = deck.neighbor(offset);
       if (!clip) break;
-      items.push(mediaItem(clip));
+      clips.push(clip);
     }
     // After the rows: more are on the way, X failed, or this feed has nothing more for now.
     const status: MediaListStatus =
@@ -154,21 +156,45 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
           ? 'loading'
           : 'idle'
         : session.loading
-          ? items.length < UP_NEXT_LIMIT
+          ? clips.length < UP_NEXT_LIMIT
             ? 'loading'
             : 'idle'
-          : session.failed && !items.length
+          : session.failed && !clips.length
             ? 'error'
-            : items.length
+            : clips.length
               ? 'idle'
               : 'end';
     const discovery = session?.discovery;
-    view.searchBar(searchable(), discovery?.command === 'search' ? discovery.topic : '');
-    if (discovery?.command === 'search') view.upNext(items, 'Search “{topic}” · X', { topic: discovery.topic }, status);
-    else if (discovery?.command === 'shuffle') view.upNext(items, 'Random feed · X', undefined, status);
-    else if (session?.seed) view.upNext(items, 'Related videos · X', undefined, status);
-    else if (session?.context === '/home') view.upNext(items, 'Home · X', undefined, status);
-    else view.upNext(items, 'This X page', undefined, status);
+    const source =
+      discovery?.command === 'search'
+        ? 'search'
+        : discovery?.command === 'shuffle'
+          ? 'shuffle'
+          : session?.seed
+            ? 'related'
+            : session?.context === '/home'
+              ? 'home'
+              : 'page';
+    return { clips, status, source, topic: discovery?.command === 'search' ? discovery.topic : '' } as const;
+  }
+
+  const UP_NEXT_ORIGINS = {
+    search: 'Search “{topic}” · X',
+    shuffle: 'Random feed · X',
+    related: 'Related videos · X',
+    home: 'Home · X',
+    page: 'This X page',
+  } as const;
+
+  function renderUpNext(): void {
+    const { clips, status, source, topic } = upNextState();
+    view.searchBar(searchable(), topic);
+    view.upNext(
+      clips.map(clip => mediaItem(clip)),
+      UP_NEXT_ORIGINS[source],
+      source === 'search' ? { topic } : undefined,
+      status,
+    );
   }
 
   // "X feed" panel: the reader's home timeline, read when the panel opens and as it scrolls.
@@ -695,6 +721,30 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     view.remote({ link: remoteLink, screen: connected });
   }
 
+  /** "Up next" for phones: the same rows as the player's list, in feed order. */
+  function phoneUpNext() {
+    const { clips, status, source, topic } = upNextState();
+    return {
+      source,
+      topic,
+      phase: status,
+      items: clips.slice(0, REMOTE_UP_NEXT_LIMIT).map(clip => {
+        const stats = { ...clip.stats, ...postActions.read(clip.postId)?.stats };
+        return {
+          key: clip.key,
+          author: clip.user,
+          name: clip.name ?? '',
+          text: (clip.text ?? '').slice(0, 160),
+          poster: clip.poster,
+          duration: clip.duration,
+          like: stats.like === true,
+          repost: stats.repost === true,
+          bookmark: stats.bookmark === true,
+        };
+      }),
+    };
+  }
+
   function remoteState() {
     const video = deck.video();
     const clip = deck.clip();
@@ -774,6 +824,8 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
               poster: clip.poster,
               avatar: clip.avatar,
               date: clip.date,
+              url: postURL(clip.postId),
+              profileURL: clip.user ? xAdapter.profileURL(clip.user) : '',
               replyCount: clip.replyCount ?? engagement.stats.replyCount,
               ...engagement.stats,
               pending: [...engagement.pending],
@@ -781,6 +833,13 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
           : null,
       platform: { id: xDescriptor.id, name: xDescriptor.name, capabilities: xDescriptor.capabilities },
       postResults: [...postResults.values()],
+      key: clip?.key ?? '',
+      time: video?.currentTime,
+      duration: video?.duration,
+      stalled: video ? video.readyState < 3 || video.seeking : false,
+      zoom: video ? view.tools.zoomState() : null,
+      panel: view.visiblePanel(),
+      upNext: phoneUpNext(),
       history: watched.slice(0, REMOTE_HISTORY_LIMIT).map(({ clip, at }) => {
         const stats = { ...clip.stats, ...postActions.read(clip.postId)?.stats };
         return {
@@ -789,6 +848,7 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
           name: clip.name ?? '',
           text: (clip.text ?? '').slice(0, 160),
           poster: clip.poster,
+          duration: clip.duration,
           at,
           current: clip.key === deck.clip()?.key,
           available: deck.find(clip.key) >= 0,
@@ -836,6 +896,16 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
         break;
       case 'history-play':
         playClip(command.key);
+        break;
+      case 'seek':
+        // A seek meant for a video that already left the screen is dropped, never applied to the next one.
+        if (deck.clip()?.key === command.key) deck.seek(command.time);
+        break;
+      case 'zoom':
+        view.tools.zoomTo(command.scale, command.x, command.y);
+        break;
+      case 'scroll':
+        view.scrollPanel(command.delta);
         break;
       default:
         if (isDiscoveryCommand(command)) start(null, undefined, command);

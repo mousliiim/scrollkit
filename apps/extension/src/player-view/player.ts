@@ -163,6 +163,10 @@ export interface PlayerView extends DeckView, ConversationView, WindowView, Keyb
   panelCollapsible(): boolean;
   /** The panel chosen in the side column; `null` when none was (wide: "Up next", narrow: collapsed). */
   panel(): PanelName | null;
+  /** The panel a person sees beside the video right now (none in cinema, fullscreen or a collapsed area). */
+  visiblePanel(): PanelName | null;
+  /** Scrolls the visible panel by a fraction of its height (phone touch pad). False when no panel is visible. */
+  scrollPanel(delta: number): boolean;
   /** Shows or hides the "X feed" panel. */
   toggleFeed(active: boolean, focus?: boolean): void;
   /** Posts of the X feed panel and its loading state. */
@@ -522,6 +526,16 @@ export function createPlayerView(
   // One panel at a time. `null`: nothing chosen, so wide windows show "Up next" and narrow ones collapse
   // the panel area under the post.
   let panel: PanelName | null = null;
+  /** The panel actually on screen (wide windows show "Up next" when none was chosen). */
+  /** Section of each side panel (the replies panel is `#thread`). */
+  const panelSection = (name: PanelName) => shadow.querySelector<HTMLElement>(name === 'replies' ? '#thread' : `#${name}`);
+  const visiblePanel = (): PanelName | null => {
+    for (const name of [panel, 'up-next', 'replies', 'history', 'x-feed'] as const) {
+      const section = name ? panelSection(name) : null;
+      if (name && section?.checkVisibility() && section.getBoundingClientRect().height > 40) return name;
+    }
+    return null;
+  };
   const feedButton = control('x-feed');
   const feedPanel = get('.x-feed');
   const tabs = [
@@ -1207,6 +1221,22 @@ export function createPlayerView(
     },
     panelCollapsible: () => collapseButton.checkVisibility(),
     panel: () => panel,
+    visiblePanel,
+    scrollPanel(delta) {
+      const name = visiblePanel();
+      if (!name) return false;
+      if (name === 'replies') {
+        replies.scrollBy(delta);
+        return true;
+      }
+      const section = panelSection(name);
+      const scroller = [...(section?.querySelectorAll<HTMLElement>('.thread-scroll') ?? [])].find(element =>
+        element.checkVisibility(),
+      );
+      if (!scroller) return false;
+      scroller.scrollBy({ top: scroller.clientHeight * delta, behavior: 'instant' });
+      return true;
+    },
     cinemaAvailable: () => control('cinema').checkVisibility(),
     upNext(items, origin, values, status = 'idle') {
       text(get('.up-next-origin'), origin, values);

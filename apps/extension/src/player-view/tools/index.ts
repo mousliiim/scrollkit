@@ -38,6 +38,10 @@ export interface PlayerTools {
   /** Keys the tools own while drawing (undo, redo, tool digits). True when handled. */
   handleKey(event: KeyboardEvent): boolean;
   zoomStep(direction: 1 | -1): void;
+  /** Zoom as the phone remote sees it; null while no video can be zoomed. */
+  zoomState(): { scale: number; x: number; y: number } | null;
+  /** Applies a zoom chosen on the phone remote (scale 1 resets). */
+  zoomTo(scale: number, x: number, y: number): void;
   capture(): void;
   toggleDraw(active?: boolean): void;
 }
@@ -570,6 +574,16 @@ export function createPlayerTools({ host, shadow, stage, overlays, notify }: Too
       return handled;
     },
     zoomStep,
+    zoomState() {
+      const shape = zoom.geometry();
+      if (!shape || !(shape.media.width > 0) || capture.isOpen()) return null;
+      const { x, y } = zoom.focus();
+      return { scale: zoom.view().scale, x, y };
+    },
+    zoomTo(scale, x, y) {
+      if (capture.isOpen()) return;
+      zoom.setFocus(scale, { x, y });
+    },
     capture: openCapture,
     toggleDraw,
   };

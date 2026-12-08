@@ -44,6 +44,8 @@ export type RepliesView = ConversationView['replies'] & {
   refreshOrigins(): void;
   /** Redraws the actions of a reply after its state changed on X. */
   redraw(id: string): void;
+  /** Scrolls by a fraction of the list's height (phone touch pad); pauses auto-scroll like a manual scroll. */
+  scrollBy(delta: number): void;
 };
 
 /** Like, repost and bookmark on replies, through the same post actions as the video's post. */
@@ -436,6 +438,12 @@ export function createRepliesView(
     },
     scrollSpeed(factor) {
       speedFactor = Number.isFinite(factor) ? Math.min(2, Math.max(0.5, factor)) : 1;
+    },
+    scrollBy(delta) {
+      pauseScroll();
+      const atBottom = answerScroll.scrollTop >= answerScroll.scrollHeight - answerScroll.clientHeight - 2;
+      if (delta > 0 && atBottom && more.dataset.nextPage === 'true') onMore();
+      answerScroll.scrollBy({ top: answerScroll.clientHeight * delta, behavior: 'instant' });
     },
     step(direction) {
       pauseScroll();

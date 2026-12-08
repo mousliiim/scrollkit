@@ -97,6 +97,17 @@ test('relay responses are parsed into safe defaults', () => {
   assert.equal(phone.state?.screenConnected, true);
   assert.equal('media' in (phone.state ?? {}), false, 'phones never receive media URLs');
   assert.deepEqual(phoneStatus({ paired: false, state: { ready: true } }), { paired: false, active: false });
+  const revised = phoneStatus({
+    paired: true,
+    active: true,
+    state: { ready: true, age: 120_000 },
+    revisions: { lists: 'a1b2', comments: 'c3' },
+    kept: { lists: true, comments: 'yes' },
+  });
+  assert.equal(revised.state?.age, 60_000, 'the age of a report is bounded');
+  assert.deepEqual(revised.revisions, { lists: 'a1b2', comments: 'c3' });
+  assert.deepEqual(revised.kept, { lists: true, comments: false });
+  assert.equal(phoneStatus({ paired: true, state: {}, revisions: { lists: 'NOT OK', comments: 'c3' } }).revisions, undefined);
 
   const snapshot = screenSnapshot({
     phase: 'connected',

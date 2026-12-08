@@ -21,6 +21,7 @@ version in `hello`, snapshots carry `v`. The extension and the relay ship togeth
 | `/`, `/index.html` | Phone remote (`/remote.js`, `/remote.css`). `/#screen=<code>` opens its Screens view with a screen code filled in |
 | `/screen`, `/screen/`, `/screen.html` | External screen (`/screen-boot.js` universal ES5 runtime, `/screen.js` ES2017 enhancements, `/screen.css`) |
 | `/favicon.svg`, `/favicon.ico`, `/apple-touch-icon.png` | Favicons (official exports) |
+| `/manifest.webmanifest`, `/icon-512.png` | Web app manifest of the phone remote (add to home screen) and its large icon. No service worker: the relay is plain HTTP on the local network |
 | `/scrollkit-mark.svg`, `/scrollkit-logo.svg` | Brand mark and logo used by the pages |
 | `/icon.png` | App icon (128×128) |
 
@@ -53,7 +54,7 @@ A key that the relay does not know answers `401 { claim: 'open' | 'approval' }`;
 | Route | Auth | Body | Response |
 | --- | --- | --- | --- |
 | `POST /api/pair` | 5 failures/min/address, 30/min overall | `{ code }` | `{ paired, active, state }` + `scrollkit-remote` cookie (HttpOnly, SameSite=Strict, 4 h). The code is single use: it rotates after a pairing and every 10 minutes |
-| `GET /api/status` | cookie optional | — | `{ paired, active, state? }` (`state` without media), header `X-ScrollKit-Relay` |
+| `GET /api/status` | cookie optional | `?lists=<rev>&comments=<rev>` (optional) | `{ paired, active, state?, revisions?, kept? }` (`state` without media), header `X-ScrollKit-Relay`. See [phone status](#phone-status) |
 | `POST /api/command` | paired | `RemoteCommand` (+ optional `requestId`, 16 hex) | `{ received, id?, duplicate? }`; a repeated `requestId` is acknowledged with the same `id` and never queued twice; 409 when the player is closed or the post changed; 429 when 12 commands are queued |
 | `POST /api/screen/approve` | paired, 10 failures/min/address | `{ code, remember? }` | `{ connected, id }` |
 | `POST /api/screen/disconnect` | paired | `{ id? }` | revokes one screen, or every screen |
@@ -100,6 +101,19 @@ screenComment }`. `url` and `fallbacks` repeat the planned order of `sources`; e
 
 `ReceiverCapabilities` and `ReceiverReport` are defined and bounded in `packages/protocol/src/engine.ts`.
 
+### Phone status
+
+Phones poll `/api/status` every 1.2 s while connected (backing off to 5 s while the relay does not answer, paused
+while the page is hidden). To keep that cheap on mobile data, the relay versions the large parts of the state:
+
+- `revisions: { lists, comments }`: short hashes (`[a-z0-9]{1,16}`) of `history` + `upNext`, and of `comments`;
+- a phone sends back the revisions it holds (`?lists=…&comments=…`); when they still match, the relay leaves those
+  parts out of `state` and says so in `kept: { lists, comments }`. The phone keeps its copy. An unknown or stale
+  revision always gets the full parts. Replies are only sent to a phone that opened them (`phone-replies`), and a
+  revision never unlocks them;
+- `state.age` (ms, ≤ 60 000): how old the desktop report is. With `time` and `rate`, the phone advances the
+  position locally between polls.
+
 ## Player status (`RemoteStatus`)
 
 Sent by the desktop in every poll and sanitized by the relay (`remoteStatus`). Phones receive it without the media
@@ -108,8 +122,18 @@ captions, discovery progress and post action results, it carries:
 
 - `post`: `{ id, author, name (≤ 80), text (≤ 1000), poster, avatar, date, likeCount, repostCount, bookmarkCount,
   replyCount, like, bookmark, repost, pending[] }` for the now-playing card (images: public `pbs.twimg.com` paths only);
+- `post.url`, `post.profileURL`: links to the post and its author, accepted only as `https://<site>/<handle>/status/<id>`
+  (or `/i/status/<id>`) and `https://<site>/<handle>`, without query or fragment; `''` otherwise;
 - `platform`: `{ id, name, capabilities[] }` — unknown capabilities are dropped; phones hide the views and actions
   a platform does not declare;
+- `key`, `time`, `duration`, `stalled`: the current video's media key and position (s), for the phone's progress bar
+  and seeking;
+- `zoom`: `{ scale (1–8), x, y (0–1) }` of the desktop picture (Player Tools), `null` while no video can be zoomed
+  or a capture is open;
+- `panel`: the side panel visible next to the video (`up-next`, `replies`, `history`, `x-feed`) or `null`; the phone's
+  two-finger scroll goes there;
+- `upNext`: `{ source ('home', 'page', 'related', 'search', 'shuffle'), topic, phase ('idle', 'loading', 'error',
+  'end'), items[] }`, at most 12 rows shaped like history items (`duration` in seconds when known);
 - `media`: `{ unavailable: true }` (restricted post) or `{ descriptor: MediaDescriptor, upcoming: [{ role: 'next' |
   'previous', descriptor }], key, jump, time, duration, stalled, loop, fit, text, … }`, sent only while a screen is
   connected. Phones never receive it.
@@ -131,8 +155,12 @@ Objects (discriminated by `command`):
 | `phone-replies` | `open` | boolean |
 | `post-action` | `id`, `postId`, `kind`, `enabled` | `id` assigned by the relay; `kind` ∈ like, bookmark, repost |
 | `shuffle` / `search` | `id`, `topic` (search) | topic ≤ 120 characters, whitespace collapsed |
+| `history-play` | `key` | media key of a history or up-next row |
+| `seek` | `key`, `time` | 0–86 400 s, rounded to 0.01; ignored unless `key` is still the current video |
+| `zoom` | `scale`, `x`, `y` | scale 1–8 (rounded to 0.01), focus 0–1 (rounded to 0.001); ignored during a capture |
+| `scroll` | `delta` | −3–3 panel heights, ≠ 0, rounded to 0.001; scrolls the visible side panel |
 
-The relay keeps only the latest value of `speed`, `speed-preview`, `volume`, `phone-replies` and comment settings,
+The relay keeps only the latest value of `speed`, `speed-preview`, `volume`, `phone-replies`, `seek`, `zoom` and comment settings,
 replaces a pending discovery with a new one, and drops commands older than 2.5 s instead of replaying them late.
 
 ## Why not WebSocket

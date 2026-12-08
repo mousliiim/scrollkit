@@ -11,6 +11,8 @@ export const BRAND_FILES: Readonly<Record<string, { source: string; type: string
   // App icon for home-screen shortcuts.
   'icon.png': { source: 'icons/icon128.png', type: 'image/png' },
   'apple-touch-icon.png': { source: 'icons/icon256.png', type: 'image/png' },
+  // Large icon of the web app manifest (Android home screen and splash).
+  'icon-512.png': { source: 'icons/icon512.png', type: 'image/png' },
   'scrollkit-mark.svg': { source: 'logo/scrollkit-mark.svg', type: 'image/svg+xml' },
   'scrollkit-logo.svg': { source: 'logo/scrollkit-horizontal-dark.svg', type: 'image/svg+xml' },
 };

@@ -2,7 +2,7 @@ import { createElement, type ReactElement } from 'react';
 import { type IconName, iconMarkup } from '../icons';
 
 const SHAPE = /<(path|circle|rect|line|polyline|polygon|ellipse)\b([^>]*)\/>/g;
-const ATTRIBUTE = /([a-z-]+)="([^"]*)"/g;
+const ATTRIBUTE = /([a-z][a-z0-9-]*)="([^"]*)"/g;
 const camel = (name: string) => name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 
 /** React elements of a Lucide icon, rebuilt from its shapes (no HTML injection). */

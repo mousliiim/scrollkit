@@ -1,4 +1,4 @@
-import { useLanguage } from '@scrollkit/ui/react';
+import { LucideIcon, useLanguage } from '@scrollkit/ui/react';
 import { type FormEvent, useRef, useState } from 'react';
 import { pair, RelayError } from '../api';
 import { useRemote } from '../store';
@@ -6,7 +6,7 @@ import { useRemote } from '../store';
 const SLOTS = 6;
 
 /** Six-digit pairing code entry, rendered as slots over a single native input (OTP autofill works). */
-export function PairingForm() {
+export function PairingForm({ expired = false }: { expired?: boolean }) {
   const { t } = useLanguage();
   const { online, pairing, setPairing, apply } = useRemote();
   const [code, setCode] = useState('');
@@ -38,13 +38,16 @@ export function PairingForm() {
 
   return (
     <section id="pairing" className="pairing">
-      <form id="pair" className="card pair-card" aria-labelledby="pair-title" onSubmit={submit}>
+      <form id="pair" className="pair-card" aria-labelledby="pair-title" onSubmit={submit}>
         <div className="pair-icon">
-          <svg aria-hidden="true">
-            <use href="#screen" />
-          </svg>
+          <LucideIcon name="tv" />
         </div>
         <h1 id="pair-title">{t('Connecte ton téléphone')}</h1>
+        {expired ? (
+          <p className="pair-expired" role="status">
+            {t('La session a pris fin (relais redémarré ou code changé). Saisis le code actuel.')}
+          </p>
+        ) : null}
         <p id="pair-help">{t('Dans Chrome, ouvre le popup ScrollKit et recopie le code de jumelage à six chiffres.')}</p>
         <label htmlFor="code">{t('Code de jumelage')}</label>
         <div className="code-field">
@@ -89,9 +92,7 @@ export function PairingForm() {
         </p>
         <button type="submit" className="primary pair-submit" disabled={!online || pairing || digits.length !== SLOTS}>
           <span>{t(pairing ? 'Connexion…' : 'Connecter')}</span>
-          <svg aria-hidden="true">
-            <use href="#arrow-right" />
-          </svg>
+          <LucideIcon name="arrow-right" />
         </button>
       </form>
     </section>

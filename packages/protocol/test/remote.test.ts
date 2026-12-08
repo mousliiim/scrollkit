@@ -5,6 +5,7 @@ import {
   desktopInfo,
   desktopMedia,
   REMOTE_HISTORY_LIMIT,
+  REMOTE_UP_NEXT_LIMIT,
   remoteCommand,
   remoteStatus,
   remoteThumbnail,
@@ -333,4 +334,109 @@ test('the phone history is bounded, sanitized and only plays a valid media key',
   assert.deepEqual(remoteStatus({ ready: false, history: [item(0)] }).history, []);
   assert.deepEqual(remoteCommand({ command: 'history-play', key: '12345:0' }), { command: 'history-play', key: '12345:0' });
   assert.equal(remoteCommand({ command: 'history-play', key: '../x?y' }), null);
+});
+
+test('seek, zoom and scroll commands are bounded and rounded', () => {
+  assert.deepEqual(remoteCommand({ command: 'seek', key: '12345:0', time: 12.3456 }), {
+    command: 'seek',
+    key: '12345:0',
+    time: 12.35,
+  });
+  assert.equal(remoteCommand({ command: 'seek', key: '12345:0', time: -1 }), null);
+  assert.equal(remoteCommand({ command: 'seek', key: '12345:0', time: 90_000 }), null);
+  assert.equal(remoteCommand({ command: 'seek', key: '../x', time: 3 }), null);
+  assert.equal(remoteCommand({ command: 'seek', key: '12345:0', time: Number.NaN }), null);
+  assert.deepEqual(remoteCommand({ command: 'zoom', scale: 2.3456, x: 0.12345, y: 1 }), {
+    command: 'zoom',
+    scale: 2.35,
+    x: 0.123,
+    y: 1,
+  });
+  for (const bad of [
+    { scale: 0.5, x: 0.5, y: 0.5 },
+    { scale: 9, x: 0.5, y: 0.5 },
+    { scale: 2, x: -0.1, y: 0.5 },
+    { scale: 2, x: 0.5, y: 1.2 },
+  ]) {
+    assert.equal(remoteCommand({ command: 'zoom', ...bad }), null);
+  }
+  assert.deepEqual(remoteCommand({ command: 'scroll', delta: -0.41234 }), { command: 'scroll', delta: -0.412 });
+  for (const delta of [0, 4, -4, '1']) assert.equal(remoteCommand({ command: 'scroll', delta }), null);
+});
+
+test('the phone sees position, zoom, visible panel and the bounded up-next list', () => {
+  const item = (index: number) => ({
+    key: `12345:${index}`,
+    author: 'creator',
+    name: 'Creator',
+    text: 'hello',
+    poster: 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg',
+    duration: 18.4,
+    at: 99,
+    current: true,
+    available: false,
+  });
+  const status = remoteStatus({
+    ready: true,
+    key: '12345:3',
+    time: 4.25,
+    duration: 18.4,
+    stalled: true,
+    zoom: { scale: 2, x: 0.25, y: 0.75 },
+    panel: 'replies',
+    upNext: { source: 'search', topic: 'cats', phase: 'loading', items: Array.from({ length: 30 }, (_, index) => item(index)) },
+  });
+  assert.equal(status.key, '12345:3');
+  assert.equal(status.time, 4.25);
+  assert.equal(status.duration, 18.4);
+  assert.equal(status.stalled, true);
+  assert.deepEqual(status.zoom, { scale: 2, x: 0.25, y: 0.75 });
+  assert.equal(status.panel, 'replies');
+  assert.equal(status.upNext?.source, 'search');
+  assert.equal(status.upNext?.items.length, REMOTE_UP_NEXT_LIMIT);
+  const [first] = status.upNext?.items ?? [];
+  assert.equal(first?.at, 0, 'up-next rows have no watch time');
+  assert.equal(first?.current, false);
+  assert.equal(first?.available, true);
+  assert.equal(first?.duration, 18.4);
+
+  const odd = remoteStatus({
+    ready: true,
+    key: 'bad key',
+    time: -3,
+    duration: Number.POSITIVE_INFINITY,
+    zoom: { scale: 'big', x: 0.5, y: 0.5 },
+    panel: 'settings',
+    upNext: { source: 'elsewhere', phase: 'idle', items: [] },
+  });
+  assert.equal(odd.key, '');
+  assert.equal(odd.time, 0);
+  assert.equal(odd.duration, 0);
+  assert.equal(odd.zoom, null);
+  assert.equal(odd.panel, null);
+  assert.equal(odd.upNext?.source, 'page', 'an unknown source falls back to the page feed');
+  assert.equal(odd.upNext?.topic, '');
+  assert.equal(remoteStatus({ ready: true, upNext: 'list' }).upNext, null);
+  assert.deepEqual(remoteStatus({ ready: true, zoom: { scale: 20, x: 2, y: -1 } }).zoom, { scale: 8, x: 1, y: 0 });
+  assert.equal(remoteStatus({ ready: false, time: 3, zoom: { scale: 2, x: 0.5, y: 0.5 } }).zoom, null);
+});
+
+test('post links only point to a post or a profile on the platform site', () => {
+  const links = (url: unknown, profileURL: unknown) => {
+    const post = remoteStatus({ ready: true, post: { id: '42', author: 'alice', url, profileURL } }).post;
+    return [post?.url, post?.profileURL];
+  };
+  assert.deepEqual(links('https://x.com/alice/status/42', 'https://x.com/alice'), [
+    'https://x.com/alice/status/42',
+    'https://x.com/alice',
+  ]);
+  assert.deepEqual(links('https://x.com/i/status/42', ''), ['https://x.com/i/status/42', '']);
+  for (const [url, profile] of [
+    ['https://evil.example/alice/status/42', 'https://evil.example/alice'],
+    ['javascript:alert(1)', 'http://x.com/alice'],
+    ['https://x.com/alice/status/42?ref=1', 'https://x.com/alice#top'],
+    ['https://x.com/settings', 'https://x.com/alice/likes'],
+  ]) {
+    assert.deepEqual(links(url, profile), ['', '']);
+  }
 });

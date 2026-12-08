@@ -129,13 +129,33 @@ export function desktopPoll(value: unknown): DesktopPoll {
 }
 
 /** Player state as seen by a paired phone (`GET /api/status`, `POST /api/pair`). */
-export type PhoneState = Omit<RemoteStatus, 'media'> & { screenConnected: boolean };
+export type PhoneState = Omit<RemoteStatus, 'media'> & {
+  screenConnected: boolean;
+  /** How old the desktop's report is (ms): phones advance the position by this much while it plays. */
+  age: number;
+};
+
+/**
+ * Revisions of the heavy parts of a phone state. A phone sends back the revisions it holds
+ * (`GET /api/status?lists=…&comments=…`); when they still match, the relay leaves those parts out and says so.
+ */
+export interface PhoneRevisions {
+  /** History and "Up next". */
+  lists: string;
+  comments: string;
+}
 
 export interface PhoneStatus {
   paired: boolean;
   active: boolean;
   state?: PhoneState;
+  revisions?: PhoneRevisions;
+  /** Parts left out because the phone already holds this revision: keep the previous ones. */
+  kept?: { lists: boolean; comments: boolean };
 }
+
+const REVISION = /^[a-z0-9]{1,16}$/;
+export const isRevision = (value: unknown): value is string => typeof value === 'string' && REVISION.test(value);
 
 export function phoneStatus(value: unknown): PhoneStatus {
   const input = record(value);
@@ -143,10 +163,21 @@ export function phoneStatus(value: unknown): PhoneStatus {
   const state = paired ? record(input?.state) : undefined;
   if (!state) return { paired, active: input?.active === true };
   const { media: _media, ...status } = remoteStatus(state);
+  const revisions = record(input?.revisions);
+  const kept = record(input?.kept);
   return {
     paired,
     active: input?.active === true,
-    state: { ...status, comments: status.comments, screenConnected: state.screenConnected === true },
+    state: {
+      ...status,
+      comments: status.comments,
+      screenConnected: state.screenConnected === true,
+      age: typeof state.age === 'number' && Number.isFinite(state.age) ? Math.max(0, Math.min(Math.round(state.age), 60_000)) : 0,
+    },
+    ...(revisions &&
+      isRevision(revisions.lists) &&
+      isRevision(revisions.comments) && { revisions: { lists: revisions.lists, comments: revisions.comments } }),
+    ...(kept && { kept: { lists: kept.lists === true, comments: kept.comments === true } }),
   };
 }
 

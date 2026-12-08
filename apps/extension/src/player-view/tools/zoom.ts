@@ -66,6 +66,10 @@ export interface ZoomController {
   step(direction: 1 | -1): void;
   pan(dx: number, dy: number, motion?: ZoomMotion): void;
   reset(motion?: ZoomMotion): void;
+  /** The picture point (0–1) at the center of the view (the middle of the picture when not zoomed). */
+  focus(): Point;
+  /** Shows `focus` at the center at `scale` (the phone remote sends absolute zoom states). */
+  setFocus(scale: number, focus: Point, motion?: ZoomMotion): void;
   /** The box, the fit or the media size may have changed: keep the same picture point at the center. */
   layout(): void;
 }
@@ -168,6 +172,17 @@ export function createZoom(host: HTMLElement, layer: HTMLElement, onChange: () =
       apply(panView(view, dx, dy, shape.box, shape.bounds), motion);
     },
     reset,
+    focus: () => ({ ...focus }),
+    setFocus(scale, target, motion = 'wheel') {
+      const shape = geometry();
+      if (!shape || !(shape.media.width > 0)) return;
+      if (!(scale > 1)) {
+        reset(motion);
+        return;
+      }
+      const next = viewAtFocus(Math.min(MAX_ZOOM, scale), target, shape.box, shape.picture, shape.bounds);
+      apply(clampView(next, shape.box, shape.bounds), motion);
+    },
     layout() {
       const shape = geometry();
       if (!shape || !isZoomed(view)) return;

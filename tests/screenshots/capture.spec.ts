@@ -501,6 +501,8 @@ test('popup with the mobile remote, phone remote views and the external screen',
 
   const phone = await session.context.newPage();
   await phone.setViewportSize({ width: 390, height: 844 });
+  // The remote follows the system theme: the reference captures are dark, one light capture follows.
+  await phone.emulateMedia({ colorScheme: 'dark' });
   await phone.goto(RELAY);
   await expect(phone.locator('#pair')).toBeVisible();
   await settle(phone, 300);
@@ -527,6 +529,21 @@ test('popup with the mobile remote, phone remote views and the external screen',
   await settle(phone, 300);
   await shot(phone, 'mobile/remote-player-compact');
   await phone.setViewportSize({ width: 390, height: 844 });
+  await phone.emulateMedia({ colorScheme: 'light' });
+  await settle(phone, 300);
+  await shot(phone, 'mobile/remote-player-light');
+  await phone.emulateMedia({ colorScheme: 'dark' });
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await phone.locator('#mode-pad').click();
+  await expect(phone.locator('#touchpad')).toBeVisible();
+  await settle(phone, 300);
+  await shot(phone, 'mobile/remote-touchpad');
+  await phone.locator('#mode-buttons').click();
+  await phone.locator('#now-playing').click();
+  await expect(phone.locator('#post-sheet')).toBeVisible();
+  await settle(phone, 500);
+  await shot(phone, 'mobile/remote-post');
+  await phone.locator('#post-sheet form[method="dialog"] button').click();
 
   await phone.locator('#open-playback').click();
   await expect(phone.locator('#playback-dialog')).toBeVisible();
@@ -534,7 +551,11 @@ test('popup with the mobile remote, phone remote views and the external screen',
   await shot(phone, 'mobile/remote-display-settings');
   await phone.locator('#playback-dialog form[method="dialog"] button').click();
 
-  await phone.locator('#tab-history').click();
+  await phone.locator('#tab-lists').click();
+  await expect(phone.locator('#phone-up-next .history-item').first()).toBeVisible({ timeout: 15_000 });
+  await settle(phone, 300);
+  await shot(phone, 'mobile/remote-up-next');
+  await phone.locator('#segment-history').click();
   await expect(phone.locator('#phone-history .history-item').first()).toBeVisible({ timeout: 15_000 });
   await settle(phone, 300);
   await shot(phone, 'mobile/remote-history');

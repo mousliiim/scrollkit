@@ -105,7 +105,7 @@ In the checkout, the same command goes through `remote/server.mjs`, a launcher f
 `apps/relay/dist/`. The phone web app lives in `apps/remote/`.
 
 Transports (see [PROTOCOL.md](PROTOCOL.md)): the desktop long-polls (with a key the relay issued), phones poll
-every 1.2 s, screens use Server-Sent Events with status polling as a fallback, and media are HTTP byte ranges.
+every 1.2 s (unchanged lists and replies are left out of the answer), screens use Server-Sent Events with status polling as a fallback, and media are HTTP byte ranges.
 
 Screens are served by the Adaptive Media Engine ([MEDIA-ENGINE.md](MEDIA-ENGINE.md)): the extension sends media
 descriptors built by the adapter, the relay registers them under opaque ids, plans the best source for each screen
@@ -116,9 +116,12 @@ runtime on every browser (TVs, consoles, desktops); the ES2017 module only refin
 pairing QR code. Devices (phones and screens) can be renamed, remembered (screens, 30 days, hashes only on disk) and
 revoked; the Connection Doctor shows what was really measured.
 
-The phone remote is organized in views (Remote with topic search on top, History, Replies, Screens) behind a bottom
-tab bar. The desktop
-reports its platform and capabilities; the phone hides what the platform does not support.
+The phone remote is organized in views (Playback, Up next with topic search and History, Replies, Screens) behind a
+bottom tab bar, with sheets for the post, the speed and the settings. The desktop reports its platform and
+capabilities; the phone hides what the platform does not support. Inside `apps/remote/src`, communication
+(`api.ts`, `commands.ts`, `pacing.ts`), state (`store.ts`, one snapshot from the relay plus connection facts) and
+pure rules (`playback.ts`: position estimate, connection phase, polling backoff; `gestures.ts`: the touch pad) stay
+separate from the components, which only derive what they show.
 
 ## Storage
 

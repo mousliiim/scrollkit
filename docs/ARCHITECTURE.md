@@ -75,7 +75,11 @@ tabs (Up next reads the loaded clips after the active one with `deck.neighbor`; 
 `media-list.ts`: rows keyed by clip, a menu built from the actions the platform declares, the hover preview). The
 **X feed** tab (`home-feed.ts`) draws the reader's home timeline read with `HomeTimeline` (`extractHomePosts` in the
 X adapter) and a post view with replies from the same reply source as the Replies tab. The header search
-(`search.ts`) starts a `search` discovery feed. Cinema mode gives the stage the full width. Narrow windows stack the post and the tabs below the video and open a panel under a resizable split. Wide,
+(`search.ts`) starts a `search` discovery feed. The player tools (`player-view/tools/`) add Smart Zoom, drawing and capture over the stage: `zoom.ts` applies
+one transform to the active video and the drawing layer, `annotate.ts` keeps per-video drawings in picture
+coordinates, `capture.ts` and `frame.ts` run the capture workshop, and `index.ts` routes the stage's pointer, wheel and
+keyboard input between them. The math (framing limits, anchored zoom, regions, shape paths, undo history) is pure in
+`packages/core/src/tools` and unit-tested. Cinema mode gives the stage the full width. Narrow windows stack the post and the tabs below the video and open a panel under a resizable split. Wide,
 short mini-player windows keep the panel beside the video.
 
 ### Messages between contexts
@@ -135,8 +139,7 @@ Nothing below is implemented; these are the places where each feature would plug
 | Feature | Where it plugs in |
 | --- | --- |
 | Another platform | A new `packages/adapters/<id>` implementing the SDK contract ([ADAPTERS.md](ADAPTERS.md)). |
-| Frame capture, timestamped capture | `core/deck.ts` exposes the active `HTMLVideoElement`; a capture module draws it to a canvas. |
-| Annotations, drawing, crop, blur | A new overlay layer in `player-view/` above `.track`, fed by captures. |
+| Timestamped captures, blur, saved annotations | Frame capture and drawing ship in `player-view/tools/`; a timestamp or blur is a new step in `capture.ts`, saved drawings a store keyed by `contentKey()`. |
 | Notes, collections, library, saved comments, reading queue | `storage/indexed-db.ts` stores keyed by `contentKey()` (platform-scoped ids). |
 | Markdown export | Normalized `Publication` / `Comment` from the platform SDK. |
 | Transcription, translation, summaries, local AI, semantic search | Caption cues from `core/captions.ts` and replies, processed in a worker. |

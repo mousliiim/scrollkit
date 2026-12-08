@@ -198,6 +198,19 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
       avatar: post.avatar,
       verified: post.verified,
       verifiedType: post.verifiedType,
+      account: {
+        handle: post.handle,
+        name: post.name,
+        avatar: post.avatar,
+        bio: post.bio,
+        followers: post.followers,
+        following: post.following,
+        joined: post.joined,
+        location: post.location,
+        verified: post.verified,
+        verifiedType: post.verifiedType,
+        banner: post.banner,
+      },
       text: post.text,
       lang: post.lang,
       date: post.date,
@@ -224,6 +237,7 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
       avatar: reply.avatar,
       verified: reply.verified === true,
       verifiedType: reply.verifiedType,
+      account: reply,
       text: reply.text,
       lang: reply.lang,
       date: reply.date,
@@ -866,6 +880,11 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
     a: () => conversation.toggleAuto(),
     t: () => setTheme(effectiveTheme() === 'light' ? 'dark' : 'light'),
     '?': () => view.help(),
+    s: () => view.tools.capture(),
+    d: () => view.tools.toggleDraw(),
+    '+': () => view.tools.zoomStep(1),
+    '=': () => view.tools.zoomStep(1),
+    '-': () => view.tools.zoomStep(-1),
     '/': () => view.focusSearch(),
     Escape: () => {
       if (windowController.presenting()) void windowController.remoteFullscreen(false);
@@ -917,7 +936,10 @@ export function mountPlayer({ client, feed, postActions }: PlayerServices): Play
   }
 
   function handleKeys(event: KeyboardEvent): void {
-    if (open) handlePlayerKeys(event, { view, commands, floating: windowController.active() });
+    if (!open) return;
+    // Drawing owns undo, redo and its tool digits (Ctrl+Z is otherwise left to the page).
+    if (!(windowController.active() && event.currentTarget === window) && view.tools.handleKey(event)) return;
+    handlePlayerKeys(event, { view, commands, floating: windowController.active() });
   }
 
   function redrawActions(id: string): void {

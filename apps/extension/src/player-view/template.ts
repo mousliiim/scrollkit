@@ -9,6 +9,7 @@
 import { icon } from '@scrollkit/ui';
 import { button, choice, menu, menuButton, SHORTCUTS } from './markup';
 import { speedPanel } from './speed-controls';
+import { toolsButton, toolsMenus, toolsStage } from './tools/markup';
 
 /** Auto-scroll speeds of the replies panel, as multiples of the default pace. */
 export const REPLIES_SPEEDS = ['0.5', '0.75', '1', '1.5', '2'] as const;
@@ -65,6 +66,7 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
           <div class="track" aria-label="Video feed">
             <div class="empty">${icon('reels')}<span role="status">Looking for unseen videos…</span><button type="button" class="button" data-action="retry" hidden>Find more</button></div>
           </div>
+          ${toolsStage}
           <div class="stage-skeleton" aria-hidden="true">
             <span class="skeleton-progress"></span>
             <span class="skeleton-group"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="pill"></i></span>
@@ -116,6 +118,7 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
               <div class="sound">${button('volume', 'Mute (M)')}<input class="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume"></div>
               <span class="time"><span class="time-current">0:00</span><span class="time-total"> / 0:00</span></span>
               <span class="control-spacer"></span>
+              ${toolsButton}
               ${menuButton('captions', 'Subtitles', icon('captions'))}
               ${menuButton('speed', 'Playback speed', '<span>1×</span>')}
               ${button('fullscreen-comments', 'Show on-screen comments', 'On-screen comments')}
@@ -311,6 +314,7 @@ export function playerMarkup({ markDark, markLight }: PlayerBrand): string {
       `,
       )}
       <section class="flyout media-menu" id="menu-media" role="menu" aria-label="Video actions" hidden></section>
+      ${toolsMenus}
       <section class="flyout profile-card" id="menu-profile" aria-label="Profile preview" hidden>
         <div class="profile-banner" aria-hidden="true"></div>
         <div class="profile-header">

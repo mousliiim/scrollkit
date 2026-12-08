@@ -423,6 +423,43 @@ test('popup, player, replies, settings and themes', async () => {
   await page.close();
 });
 
+test('player tools: Smart Zoom with drawings, then the capture workshop', async () => {
+  const page = await xPage(session.context);
+  await openOn(page, 0);
+  await replies(page, false);
+  await settle(page);
+  await player(page)
+    .locator('.frame.is-active video')
+    .evaluate((video: HTMLVideoElement) => video.pause());
+  const frame = await player(page).locator('.frame.is-active').boundingBox();
+  if (!frame) throw new Error('no active frame');
+  const at = (u: number, v: number) => ({ x: frame.x + frame.width * u, y: frame.y + (frame.height - 56) * v });
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+  };
+  // Double right-click: Smart Zoom on the point under the pointer.
+  const focus = at(0.5, 0.42);
+  await page.mouse.click(focus.x, focus.y, { button: 'right' });
+  await page.mouse.click(focus.x, focus.y, { button: 'right' });
+  await expect(player(page)).toHaveAttribute('data-zoomed', '');
+  await page.keyboard.press('d');
+  await page.keyboard.press('4');
+  await drag(at(0.42, 0.34), at(0.58, 0.56));
+  await page.keyboard.press('3');
+  await drag(at(0.72, 0.18), at(0.6, 0.32));
+  await settle(page, 500);
+  await shot(page, 'desktop/player-tools');
+  await page.keyboard.press('s');
+  await expect(player(page).locator('.capture')).toBeVisible();
+  await settle(page, 800);
+  await shot(page, 'desktop/player-capture');
+  await page.keyboard.press('Escape');
+  await page.close();
+});
+
 test('fullscreen on-screen comments', async () => {
   const page = await xPage(session.context, { width: 1920, height: 1080 });
   await openOn(page, 0);

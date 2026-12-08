@@ -43,6 +43,9 @@ export const SHORTCUTS: readonly (readonly [task: string, keys: string])[] = [
   ['Light / dark mode', 'T'],
   ['Fullscreen in tab', 'F'],
   ['Fit / fill the video frame', 'V'],
+  ['Zoom in / out', '+ / -'],
+  ['Capture image', 'S'],
+  ['Draw on the video', 'D'],
   ['Close menu / panel', 'Esc'],
 ];
 

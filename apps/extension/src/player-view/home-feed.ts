@@ -7,10 +7,12 @@
  * Rows are keyed by post: a new render updates them in place, so loaded pictures and the scroll position stay.
  * Platform-free: URLs and labels come from the caller.
  */
+import type { AccountIdentity } from '@scrollkit/core';
 import { translate } from '@scrollkit/i18n';
 import { attribute, text } from '@scrollkit/i18n/dom';
 import { type IconName, icon } from '@scrollkit/ui';
 import { countLabel, relativeTime, richText } from './markup';
+import type { ProfileCard } from './profile';
 import { type TextTranslator, translateToggle } from './translate';
 
 export interface FeedMedia {
@@ -27,6 +29,8 @@ export interface FeedPost {
   avatar: string;
   verified: boolean;
   verifiedType?: 'business' | 'government' | undefined;
+  /** The author's profile for the profile card (avatar hover or click), as complete as the platform sent it. */
+  account?: AccountIdentity | undefined;
   text: string;
   /** Language the platform detected for the text (posts in another language get "Translate"). */
   lang?: string | undefined;
@@ -72,13 +76,15 @@ export interface HomeFeedOptions {
   error: string;
   /** Status line once everything is loaded (none when it returns undefined). */
   end: (posts: readonly FeedPost[]) => string | undefined;
+  /** The author's profile card on the avatar, like in the replies. */
+  profile?: ProfileCard | undefined;
 }
 
 export function createHomeFeed(
   list: HTMLOListElement,
   status: HTMLElement,
   retry: HTMLElement,
-  { translator, error, end }: HomeFeedOptions,
+  { translator, error, end, profile }: HomeFeedOptions,
 ): HomeFeed {
   const doc = list.ownerDocument;
   /** What a row shows: its content, and its actions (a like redraws the actions only, so a translation stays). */
@@ -171,7 +177,24 @@ export function createHomeFeed(
       avatar.textContent = (post.name || post.handle).slice(0, 1).toUpperCase();
     }
     avatar.className = 'reply-avatar feed-avatar';
-    avatarLink.append(avatar);
+    // The avatar previews the author's profile (hover, or a click that pins it), as in the replies.
+    const account = post.account;
+    let lead: HTMLElement = avatarLink;
+    if (profile && account && /^[a-z0-9_]{1,15}$/i.test(account.handle)) {
+      const preview = doc.createElement('button');
+      preview.type = 'button';
+      preview.className = 'avatar-trigger feed-avatar-trigger';
+      attribute(preview, 'aria-label', 'Preview @{handle}', { handle: account.handle });
+      preview.setAttribute('aria-controls', 'menu-profile');
+      preview.setAttribute('aria-expanded', 'false');
+      preview.append(avatar);
+      profile.bind(
+        preview,
+        () => account,
+        () => preview.getClientRects().length > 0,
+      );
+      lead = preview;
+    } else avatarLink.append(avatar);
 
     const body = doc.createElement('div');
     body.className = 'feed-body';
@@ -238,7 +261,7 @@ export function createHomeFeed(
     }
 
     body.append(actionsOf(post));
-    row.append(avatarLink, body);
+    row.append(lead, body);
   }
 
   /** Replies, reposts, like, bookmark and "Open on X", with the reader's state. */

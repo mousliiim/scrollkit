@@ -6,16 +6,31 @@
 
 - **Open the player**: the ScrollKit button on a video starts on that video; the launcher or the popup starts from
   the page you are on.
-- **Navigate**: scroll or use ↑/↓ for the previous or next video. Press `?` for every shortcut.
+- **Navigate**: scroll or use ↑/↓ for the previous or next video. Press `?` for every shortcut. The arrow at the top
+  left (or `Esc`) goes back to X.
+- **Search**: the field at the top (`/`) finds videos about a topic on X and plays them as a new feed. Your recent
+  searches show under the field (`Shift`+`Delete` or the ✕ of a row forgets one). In narrow windows, the magnifier
+  opens the field.
 - **Random feed**: the dice button in the header replaces the feed with a random mix of videos, like shuffle on the
   phone remote.
-- **Side column**: three tabs beside the video. **Up next** lists the next videos of the feed (select one to play
-  it) and holds the **Autoplay** switch. **Replies** (`R`): `A` turns on auto-scroll and the `1×` button next to it
-  sets the pace; scrolling the list yourself pauses auto-scroll for a few seconds. **History** (`H`) lists the
-  videos watched in this session.
+- **Side column**: four tabs beside the video. **Up next** lists the next videos of the feed (select one to play
+  it) with their length when X gives it, and holds the **Autoplay** switch. **Replies** (`R`): `A` turns on
+  auto-scroll and the `1×` button next to it sets the pace; scrolling the list yourself pauses auto-scroll for a few
+  seconds. **History** (`H`) lists the videos watched in this session; a video of an earlier feed (after the dice,
+  for example) plays again with related videos. Rest the mouse on a thumbnail to preview a few seconds of the video.
+  **X feed** (`X`) shows the posts of your X home timeline, text and photos included, while the video keeps playing:
+  a video of the feed plays in the player, likes and bookmarks are real, **Translate** shows under posts in another
+  language, and the bubble opens the post with its replies (the arrow or `Esc` goes back to the feed).
+- **Video menus**: the `…` button of a video in Up next or History (or a right click, or the Menu key) likes or
+  bookmarks it on X, copies its link, opens it or its author on X, and removes it from the history. ↑/↓ move between
+  videos and between menu items; `Esc` closes the menu.
 - **Cinema mode**: press `C` or the wide rectangle in the controls. The video takes the full width; ScrollKit
   remembers the choice. The colors of the video fill the bars beside it. The settings menu
   then repeats the **Autoplay** switch of the hidden column.
+- **Description**: **Show more** (or a click on the text under the video) opens the whole post in a **Description**
+  panel over the side column; the video stays in place. `Esc`, ✕ or **Show less** closes it.
+- **Ambient light**: in the settings, **Ambient light** fills the empty bars beside a vertical or square video with
+  its colors outside cinema mode too.
 - **Authors**: select the author's photo under the video, or a photo in the replies, to see their profile (bio,
   followers, join date). Next to the dates, a globe shows where X places the account (country or region); a small
   shield marks a place X says may not be accurate. Check marks keep X's colors: blue, gold for organizations, grey

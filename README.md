@@ -22,7 +22,7 @@ ScrollKit runs on X in Chrome 121 or newer, or a compatible Manifest V3 Chromium
 
 ## Use
 
-Scroll or press ↑/↓ to switch videos, press `R` for replies, or press `P` for the floating mini player. The player also offers search and shuffle, captions, speed control from 0.25× to 2×, and A–B loops. Press `?` to see the shortcuts. [Player and setup guide](docs/USAGE.md)
+Scroll or press ↑/↓ to switch videos, press `R` for replies, or press `P` for the floating mini player. Search X for videos on any topic (`/`), keep your X home feed beside the video (`X`), and preview a video by resting the mouse on its thumbnail. The player also offers shuffle, captions, translation, speed control from 0.25× to 2×, and A–B loops. Press `?` to see the shortcuts. [Player and setup guide](docs/USAGE.md)
 
 <p align="center">
   <img src="assets/screenshots/desktop/player-replies.png" alt="ScrollKit’s desktop player with a vertical video and auto-scrolling replies beside it" width="100%">

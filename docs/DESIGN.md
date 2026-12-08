@@ -6,8 +6,11 @@
 - Matte black, graphite, off-white and neutral greys; thin borders; compact but airy proportions; flat surfaces with
   very light depth only where it helps (popovers, overlays on video).
 - The three stacked cards with a play triangle are the official mark. The grey gradients of the mark are part of
-  the logo; the interface itself uses no colored gradients. The one exception is the ambient light of cinema mode,
-  which takes its colors from the video itself.
+  the logo; the interface itself uses no colored gradients. The exceptions are the ambient light, which takes its
+  colors from the video itself, and the light theme's blue mark (`mark-blue.svg`) and wordmark.
+- Accent (`--sk-accent`): white in the dark theme (monochrome), X's blue `#1D9BF0` in the light theme, for small
+  details only — focus rings, the search field's ring, switches, the active tab, links, header icons and the video's
+  progress. Surfaces stay neutral.
 - Ice blue `#85B7D1` is a marketing accent (README banner, social preview) and never appears in the interface.
   Status and social colors stay semantic (connection, error, like, repost, bookmark, speed below/above 1×). A post
   action previews its color on hover (icon and a faint tint), then keeps it only while the state is real on X.
@@ -20,9 +23,9 @@ page.
 
 | Group | Tokens |
 | --- | --- |
-| Palette | `background #0F0F0F`, `surface #161616`, `surface-elevated #1C1C1C` (menus), `control #1F1F1F`, `control-hover` / `selected #272727`, `border #2B2B2B`, `text #F1F1F1`, `text-secondary #ABABAB`, `text-muted #8F8F8F`, `action #F1F1F1` on `action-text #0F0F0F` (light theme in the same file) |
+| Palette | `background #0F0F0F`, `surface #161616`, `surface-elevated #1C1C1C` (menus), `control #1F1F1F`, `control-hover` / `selected #272727`, `border #2B2B2B`, `text #F1F1F1`, `text-secondary #ABABAB`, `text-muted #8F8F8F`, `action #F1F1F1` on `action-text #0F0F0F`, `accent`, `accent-hover`, `accent-text`, `accent-soft`, `video-accent` (light theme in the same file: X-like whites and blue-greys, `text #0F1419`) |
 | Semantic | `success`, `danger`, `warning`, `like`, `repost`, `bookmark` (X's own pink, green and blue: a post's real state on X, and the hover preview of its action), `speed-slow`, `speed-fast` |
-| Video | `video`, `video-bar`, `video-border`, `video-text`, `video-muted`, `video-track` — dark in every theme |
+| Video | `video`, `video-bar`, `video-border`, `video-text`, `video-muted`, `video-track` — dark in every theme; in the light theme the windowed stage turns pale blue-grey with a white transport (fullscreen and presentation stay black) |
 | Type | `font` (Inter when installed, then the system UI font), `font-mono`, sizes `text-xs`…`text-xl`, weights |
 | Geometry | radii `xs`…`xl`, `control` (6px), `badge` (4px), `pill`; spacing `space-1`…`space-8`; `gutter` (24px page margin); control heights; `touch` (44px); icons `icon-sm`/`md`/`lg` (16/18/20px) |
 | Motion | `ease`, `duration-fast/duration/duration-slow` (0 ms with `prefers-reduced-motion`) |
@@ -44,7 +47,12 @@ No web font is shipped: Inter is used when it is installed, otherwise the platfo
 | Profile card | `profile.ts` | Shared by the post author and reply authors: banner (or the photo washed into color when there is none), photo over its edge, View profile, names, bio, facts (where X places the account, profile location, join date, connection source), following and followers |
 | Check marks | `profile.ts` (`verifiedMark`), `--sk-verified*` tokens | X's own colors: a filled rosette with a white tick, blue for people, gold for organizations, grey for governments |
 | Translate | `translate.ts` | A quiet text button under text in another language ("Translate", then "Translated · original language · Show original"); the browser's on-device translator, with its download progress; a failure says so and offers to try again, with a Google Translate link as a last resort |
-| Ambient light | `ambient.ts` | Cinema mode only, inside the stage: the bars beside the picture take its colors (the whole picture scaled to cover the stage, blurred until only color remains, dimmed). One tiny canvas, frames blended over time, no pixel read back; nothing outside the stage is tinted |
+| Ambient light | `ambient.ts` | Cinema mode, and the default view when **Ambient light** is on, inside the stage: the bars beside the picture take its colors (the whole picture scaled to cover the stage, blurred until only color remains, dimmed; brighter and softer in the light theme). One tiny canvas, frames blended over time, no pixel read back; nothing outside the stage is tinted |
+| Header | `template.ts`, `search.ts` | YouTube-like: a round back arrow and the mark with the name on the left, the search capsule centered over the stage (filled, ring and halo while typing, a round submit button once there is text, a square `/` key hint, recent searches as a listbox), then Random feed as a soft chip, the phone remote (a status dot on the icon's corner only when a phone is linked) and the settings |
+| Description panel | `template.ts`, `player.ts` | **Show more** opens the whole post in a panel over the side column (author, full text, Translate); over the right of the stage in cinema, a bottom sheet in narrow windows. The stage never resizes |
+| X feed | `home-feed.ts` | A narrow X column: avatar, name, handle and age, text (ten lines), photos and videos in X's grids, quoted post, then replies, reposts, like, bookmark and Open on X. The bubble opens a post view (the post unclamped, then its replies) in the same panel |
+| Hover preview | `media-list.ts` | A mouse resting on a thumbnail plays a few muted seconds in place, with a thin progress line |
+| Skeletons | `player.css` | Loading shows the shape of what comes: placeholder rows (Up next, X feed, replies), the post row and the transport while a feed or a search loads; one soft sweep moves across every placeholder |
 | Popovers | `packages/ui/src/overlays.ts` (Floating UI) | Settings, speed, quality, mini player size, auto-scroll speed, shortcuts, profile card |
 | Press and hold | `packages/ui/src/hold.ts` | ½× / 2× hold on desktop and phone; releases on pointerup, pointercancel, blur and focus loss |
 | Phone remote | React + Zustand (`apps/remote`) | Bottom tab bar, cards, native `<dialog>` as bottom sheet |
@@ -54,11 +62,18 @@ No web font is shipped: Inter is used when it is installed, otherwise the platfo
 Flat by default: regions are separated by spacing, then by a hairline (`border-subtle`) only when needed. Graphite
 fills are kept for hover, selection, menus, grouped actions and the video transport.
 
-Shapes: slightly rounded rectangles, never capsules. Compact controls (transport, toolbar buttons, menu rows) use
+Shapes: slightly rounded rectangles; capsules only for the search field and the Random feed chip. Compact controls (transport, toolbar buttons, menu rows) use
 `radius-control`; 36–44px buttons, list rows and thumbnails `radius-md`; the video stage and menus `radius-lg`;
 small labels (`Author`, counts) `radius-badge`. Icon-only buttons are squares. Circles stay for avatars, status dots,
 switch thumbs and slider handles; pills only for switch tracks. Tabs are underlined; switches carry their state by
 position and track, not color alone. Replies carry the same actions as the post (like, repost, bookmark with their counts, reply on X) as quiet ghost buttons that take the action's color on hover.
+
+Video rows (Up next, History) share one design: a 16:9 thumbnail (vertical and square videos shown whole on the video
+black, like on the stage), the duration in a small dark badge only when the platform sends it, the post text as a
+two-line title, the author, then one line of details (post age or watch time, the reader's likes and bookmarks in
+their X colors). The video on screen is marked on its thumbnail, not by a fill. A `…` button in the row's corner
+appears on hover, keyboard focus and while its menu is open (always on touch screens); its menu groups the post
+actions, then links, then removal, separated by hairlines. Loading shows placeholder rows (a full column while a feed is still empty).
 
 Interactive states change the fill only, never the size: hover (`control-hover`; on the transport a lit fill with a
 hairline, a brighter icon that lifts slightly and settles when pressed), pressed (`control-active`), selected (`aria-pressed`/`aria-expanded`), `:focus-visible` outline using
